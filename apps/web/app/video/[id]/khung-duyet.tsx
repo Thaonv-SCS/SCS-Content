@@ -34,8 +34,8 @@ export function XongCanhTram({ job }: { job: string }) {
       <input type="hidden" name="job" value={job} />
       <label>
         <strong>Ghi chú về cảnh trám (không bắt buộc)</strong>
-        <span className="meta">vd: ảnh da-bong-troi-mua dùng ở đoạn đá trời mưa</span>
-        <textarea name="ghi_chu" rows={2} />
+        <span className="meta">Mỗi dòng 1 file: <code>tên file : dùng lúc nói gì ; lưu ý</code> — vd <code>da-bong-troi-mua.jpg : đoạn đá trời mưa ; ảnh ngang</code>. File đã có ghi-chu.txt trong thư mục Canh tram thì khỏi ghi lại.</span>
+        <textarea name="ghi_chu" rows={3} />
       </label>
       <div className="actions">
         <button type="submit" disabled={pending}>✓ Xong cảnh trám — cho máy làm thẻ</button>

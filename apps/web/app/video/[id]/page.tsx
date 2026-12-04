@@ -7,6 +7,7 @@ import { mayDangLam, nhanTrangThai, usd } from '@/lib/video';
 import { Markdown } from '../markdown';
 import { TuLamMoi } from '../tu-lam-moi';
 import { AdminChayLai, AdminChuyenMay, DuyetDanY, DuyetThe, GopYChot, HuyViec, XongCanhTram } from './khung-duyet';
+import { HuongDanCanhTram } from './huong-dan-canh-tram';
 import { TaiCanhTram } from './tai-canh-tram';
 
 type SuKien = { id: number; loai: string; noi_dung: Record<string, any>; nguoi: string | null; created_at: string };
@@ -88,6 +89,7 @@ export default async function VideoChiTiet({ params }: { params: Promise<{ id: s
             <div className="verify"><strong>Câu hỏi cần trả lời</strong><ol>{danY.cau_hoi.map((c: string, i: number) => <li key={i}>{c}</li>)}</ol></div>
           )}
           <details><summary><strong>Cảnh trám cần chuẩn bị</strong></summary><Markdown text={danY.can_tram_md ?? ''} /></details>
+          <HuongDanCanhTram footage={v.footage} />
           {lam ? <DuyetDanY job={id} coCauHoi={!!danY.cau_hoi?.length} /> : <p className="meta">Chờ người làm duyệt.</p>}
         </div>
       )}
@@ -96,6 +98,7 @@ export default async function VideoChiTiet({ params }: { params: Promise<{ id: s
         <div className="card settings wide">
           <h2 className="md-h">Cảnh trám</h2>
           {danY?.can_tram_md && <Markdown text={danY.can_tram_md} />}
+          <HuongDanCanhTram footage={v.footage} mo />
           {lam ? (
             <>
               <TaiCanhTram job={id} daCo={(canhTram.data ?? []).filter((f) => f.id).map((f) => f.name)} />

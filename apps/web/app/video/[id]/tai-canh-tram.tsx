@@ -41,8 +41,9 @@ export function TaiCanhTram({ job, daCo }: { job: string; daCo: string[] }) {
       <label>
         <strong>Tải ảnh / video cảnh trám</strong>
         <span className="meta">
-          Đặt tên file nói lên nội dung (vd <code>da-bong-troi-mua.jpg</code>). Mỗi file ≤ {TOI_DA_MB}MB; video nặng hơn thì chép bằng USB
-          vào thư mục <code>Canh tram</code> bên trong thư mục footage trên máy dựng.
+          Chỉ dùng khi không vào được máy dựng. Đặt tên file nói lên nội dung (vd <code>da-bong-troi-mua.jpg</code>). Mỗi file ≤ {TOI_DA_MB}MB;
+          video nặng hơn thì chép bằng USB vào thư mục <code>Canh tram</code> trong thư mục footage trên máy dựng (chỗ chuẩn).
+          Ghi chú cho file tải lên: ghi vào ô "Ghi chú về cảnh trám" bên dưới, cùng mẫu <code>tên file : dùng lúc nói gì ; lưu ý</code>.
         </span>
         <input type="file" multiple accept="image/*,video/*" disabled={dang} onChange={(e) => tai(e.currentTarget.files)} />
       </label>

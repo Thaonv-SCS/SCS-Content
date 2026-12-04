@@ -167,6 +167,10 @@ a.video-cho { display: flex; gap: 10px; align-items: center; color: var(--text);
 .md-table td:nth-child(3) { min-width: 240px; }
 .the-duyet { width: 100%; max-width: 900px; border-radius: 6px; background: var(--border); }
 .video-xem { width: 100%; max-width: 360px; aspect-ratio: 9 / 16; background: #000; border-radius: 8px; }
+.huong-dan { border: 1px solid var(--border, #ddd); border-radius: 8px; padding: 10px 14px; }
+.huong-dan h3 { font-size: 15px; margin: 14px 0 4px; }
+.huong-dan ul { margin: 4px 0; padding-left: 20px; }
+.huong-dan pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .nhap-va-cover { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
 .cover-xem { margin: 0; width: 100%; max-width: 270px; display: grid; gap: 6px; }
 .cover-xem img { width: 100%; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 8px; background: #000; }

@@ -39,9 +39,14 @@ export default async function VideoChiTiet({ params }: { params: Promise<{ id: s
 
   const kho = supabase.storage.from('video-xem');
   const link = async (p?: string) => (p ? (await kho.createSignedUrl(p, 3600)).data?.signedUrl ?? null : null);
-  const [anhThe, xemNhap, canhTram] = await Promise.all([
+  const [anhThe, xemNhap, anhCover, taiCover, canhTram] = await Promise.all([
     link(the?.anh_duyet),
     link(nhap?.xem),
+    link(nhap?.cover),
+    nhap?.cover
+      ? kho.createSignedUrl(nhap.cover, 3600, { download: `cover-${String(v.ten).replace(/[^\p{L}\p{N}]+/gu, '-')}.jpg` })
+        .then((r) => r.data?.signedUrl ?? null)
+      : Promise.resolve(null),
     v.trang_thai === 'cho-canh-tram' ? kho.list(`${id}/canh-tram`, { limit: 200 }) : Promise.resolve({ data: [] }),
   ]);
   // admin: máy nào làm + chi phí AI của video này
@@ -112,8 +117,18 @@ export default async function VideoChiTiet({ params }: { params: Promise<{ id: s
       {(v.trang_thai === 'cho-xem-nhap' || v.trang_thai === 'xong') && nhap && (
         <div className="card settings wide">
           <h2 className="md-h">{v.trang_thai === 'xong' ? 'Bản cuối' : `Bản nháp lần ${nhap.lan ?? 1}`} · {nhap.dai}s</h2>
-          {xemNhap ? <video src={xemNhap} controls playsInline className="video-xem" /> : <p className="meta">Bản xem thử đã hết hạn lưu trên mạng.</p>}
-          <p className="meta">File đầy đủ trên máy dựng: <code>{nhap.file}</code></p>
+          <div className="nhap-va-cover">
+            {xemNhap ? <video src={xemNhap} controls playsInline className="video-xem" /> : <p className="meta">Bản xem thử đã hết hạn lưu trên mạng.</p>}
+            {anhCover && (
+              <figure className="cover-xem">
+                <img src={anhCover} alt={`Ảnh cover: ${nhap.cover_chu ?? ''}`} />
+                <figcaption className="meta">
+                  Cover (đã đóng vào 3 khung hình đầu video){taiCover && <> · <a href={taiCover}>⬇ Tải ảnh cover</a></>}
+                </figcaption>
+              </figure>
+            )}
+          </div>
+          <p className="meta">File đầy đủ trên máy dựng: <code>{nhap.file}</code>{nhap.cover_file && <> · cover: <code>{nhap.cover_file}</code></>}</p>
           {!!nhap.loi_nghi_ngo?.length && (
             <details><summary className="warn">Máy nghi ngờ {nhap.loi_nghi_ngo.length} chỗ (xem lại giúp)</summary>
               <ul>{nhap.loi_nghi_ngo.map((l: any, i: number) => <li key={i}>giây {Number(l.giay).toFixed(1)} — {l.muc}: {l.mo_ta}</li>)}</ul>
@@ -165,7 +180,9 @@ export default async function VideoChiTiet({ params }: { params: Promise<{ id: s
                 <td className="meta" style={{ whiteSpace: 'nowrap' }}>{formatDateTime(s.created_at)}</td>
                 <td>{NHAN_SU_KIEN[s.loai] ?? s.loai}{s.nguoi ? ` · ${ten.get(s.nguoi) ?? ''}` : ''}</td>
                 <td>
-                  {s.noi_dung?.ghi_chu || s.noi_dung?.gop_y || s.noi_dung?.ly_do || (s.loai === 'chot' ? `${s.noi_dung.phut} phút · ${s.noi_dung.dung_duoc}` : '')
+                  {s.noi_dung?.ghi_chu
+                    || (s.loai === 'gop-y' ? [s.noi_dung?.gop_y, s.noi_dung?.gop_y_cover && `cover: ${s.noi_dung.gop_y_cover}`].filter(Boolean).join(' · ') : '')
+                    || s.noi_dung?.ly_do || (s.loai === 'chot' ? `${s.noi_dung.phut} phút · ${s.noi_dung.dung_duoc}` : '')
                     || (s.loai === 'nhap' ? `lần ${s.noi_dung.lan} · ${s.noi_dung.dai}s` : '') || (s.loai === 'thong-bao' ? `${s.noi_dung.admin_dat}: ${s.noi_dung.ly_do}` : '')}
                 </td>
               </tr>

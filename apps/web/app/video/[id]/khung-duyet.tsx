@@ -75,6 +75,11 @@ export function GopYChot({ job }: { job: string }) {
           <span className="meta">Ghi theo giây cho dễ: "giây 40 đổi tiếng khác", "bỏ sticker giây 72", "nhạc to hơn"</span>
           <textarea name="gop_y" rows={3} />
         </label>
+        <label>
+          <strong>Góp ý cover</strong>
+          <span className="meta">Để trống nếu cover ổn. Vd: "chữ thành: KELME V-MACH | NHẸ 257 GRAM", "lấy khung cầm giày giơ cao", "chữ để phía trên". Chỉ góp ý cover thì máy không dựng lại video.</span>
+          <textarea name="gop_y_cover" rows={2} />
+        </label>
         <div className="actions">
           <button type="submit" className="ghost" disabled={dangGopY}>↻ Gửi góp ý cho máy sửa</button>
           <KetQua loi={loiGopY} pending={dangGopY} />

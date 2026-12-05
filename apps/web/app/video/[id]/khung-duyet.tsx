@@ -1,7 +1,7 @@
 'use client';
 
 import { useActionState } from 'react';
-import { chot, chuyenMay, datTrangThai, duyetDanY, duyetThe, gopY, huyViec, xongCanhTram } from '../actions';
+import { chot, chuyenMay, datTrangThai, duyetDanY, duyetThe, gopY, huyViec, taoCover, xongCanhTram } from '../actions';
 
 function KetQua({ loi, pending }: { loi: string | null; pending: boolean }) {
   if (pending) return <span className="meta">Đang gửi…</span>;
@@ -107,6 +107,19 @@ export function GopYChot({ job }: { job: string }) {
         </div>
       </form>
     </div>
+  );
+}
+
+/** Nút "Tạo cover": máy làm cover mới rồi đóng vào video (không dựng lại video, ~2–3 phút). */
+export function TaoCover({ job, daCo }: { job: string; daCo: boolean }) {
+  const [loi, action, pending] = useActionState(taoCover, null);
+  return (
+    <form action={action} className="inline wrap"
+      onSubmit={(e) => { if (daCo && !confirm('Làm cover mới thay cover hiện tại? (Muốn sửa theo ý thì ghi vào ô "Góp ý cover" bên dưới.)')) e.preventDefault(); }}>
+      <input type="hidden" name="job" value={job} />
+      <button type="submit" className={daCo ? 'ghost' : ''} disabled={pending}>{daCo ? '↻ Tạo lại cover' : '🖼 Tạo cover'}</button>
+      <KetQua loi={loi} pending={pending} />
+    </form>
   );
 }
 

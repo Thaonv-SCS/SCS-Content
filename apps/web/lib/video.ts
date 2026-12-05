@@ -63,3 +63,6 @@ export const usd = (n: number | null | undefined) => (n == null ? '—' : `$${Nu
 
 /** 1 thư mục footage + các máy đang chứa nó (từ hàm video_lua_chon). */
 export type Footage = { ten: string; o_dau: { may: string; bat: boolean }[]; bat: boolean };
+
+/** Nút "Tạo cover" gửi chuỗi này vào ô góp ý cover → máy dựng hiểu là "làm cover mới", không phải góp ý. */
+export const TAO_COVER = '@tao-cover';

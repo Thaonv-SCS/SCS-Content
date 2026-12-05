@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { currentUser, type VideoQuyen } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase';
-import { BUOC } from '@/lib/video';
+import { BUOC, TAO_COVER } from '@/lib/video';
 
 // Mọi thao tác đều gọi hàm video_* trong database — hàm tự kiểm tra quyền (giao diện chỉ là lớp ngoài).
 
@@ -101,6 +101,14 @@ export async function gopY(_: string | null, f: FormData): Promise<string | null
   if (!s(f, 'gop_y') && !s(f, 'gop_y_cover')) return 'Ghi góp ý video hoặc góp ý cover trước đã.';
   // chỉ góp ý cover → máy không dựng lại video, chỉ làm lại cover (nhanh, rẻ)
   return goiRpc('video_gop_y', { p_job: job, p_gop_y: s(f, 'gop_y'), p_gop_y_cover: s(f, 'gop_y_cover') }, `/video/${job}`);
+}
+
+/** Nút "Tạo cover": máy làm cover mới (AI chọn khung + viết chữ) rồi đóng vào video, KHÔNG dựng lại video. */
+export async function taoCover(_: string | null, f: FormData): Promise<string | null> {
+  const denied = await can('duyet');
+  if (denied) return denied;
+  const job = s(f, 'job');
+  return goiRpc('video_gop_y', { p_job: job, p_gop_y: '', p_gop_y_cover: TAO_COVER }, `/video/${job}`);
 }
 
 export async function chot(_: string | null, f: FormData): Promise<string | null> {

@@ -3,10 +3,10 @@ import { notFound } from 'next/navigation';
 import { requireVideo } from '@/lib/auth';
 import { formatDateTime } from '@/lib/format';
 import { supabaseServer } from '@/lib/supabase';
-import { mayDangLam, nhanTrangThai, usd } from '@/lib/video';
+import { mayDangLam, nhanTrangThai, TAO_COVER, usd } from '@/lib/video';
 import { Markdown } from '../markdown';
 import { TuLamMoi } from '../tu-lam-moi';
-import { AdminChayLai, AdminChuyenMay, DuyetDanY, DuyetThe, GopYChot, HuyViec, XongCanhTram } from './khung-duyet';
+import { AdminChayLai, AdminChuyenMay, DuyetDanY, DuyetThe, GopYChot, HuyViec, TaoCover, XongCanhTram } from './khung-duyet';
 import { HuongDanCanhTram } from './huong-dan-canh-tram';
 import { TaiCanhTram } from './tai-canh-tram';
 
@@ -122,13 +122,20 @@ export default async function VideoChiTiet({ params }: { params: Promise<{ id: s
           <h2 className="md-h">{v.trang_thai === 'xong' ? 'Bản cuối' : `Bản nháp lần ${nhap.lan ?? 1}`} · {nhap.dai}s</h2>
           <div className="nhap-va-cover">
             {xemNhap ? <video src={xemNhap} controls playsInline className="video-xem" /> : <p className="meta">Bản xem thử đã hết hạn lưu trên mạng.</p>}
-            {anhCover && (
+            {anhCover ? (
               <figure className="cover-xem">
                 <img src={anhCover} alt={`Ảnh cover: ${nhap.cover_chu ?? ''}`} />
                 <figcaption className="meta">
                   Cover (đã đóng vào 3 khung hình đầu video){taiCover && <> · <a href={taiCover}>⬇ Tải ảnh cover</a></>}
                 </figcaption>
+                {v.trang_thai === 'cho-xem-nhap' && duyet && <TaoCover job={id} daCo />}
               </figure>
+            ) : v.trang_thai === 'cho-xem-nhap' && (
+              <div className="cover-xem">
+                <p className="meta">Bản nháp này chưa có cover.</p>
+                {nhap.cover_loi && <p className="warn">Lần trước máy không làm được cover: {nhap.cover_loi}</p>}
+                {duyet ? <TaoCover job={id} daCo={false} /> : <p className="meta">Người duyệt bấm "Tạo cover" để máy làm.</p>}
+              </div>
             )}
           </div>
           <p className="meta">File đầy đủ trên máy dựng: <code>{nhap.file}</code>{nhap.cover_file && <> · cover: <code>{nhap.cover_file}</code></>}</p>
@@ -184,7 +191,7 @@ export default async function VideoChiTiet({ params }: { params: Promise<{ id: s
                 <td>{NHAN_SU_KIEN[s.loai] ?? s.loai}{s.nguoi ? ` · ${ten.get(s.nguoi) ?? ''}` : ''}</td>
                 <td>
                   {s.noi_dung?.ghi_chu
-                    || (s.loai === 'gop-y' ? [s.noi_dung?.gop_y, s.noi_dung?.gop_y_cover && `cover: ${s.noi_dung.gop_y_cover}`].filter(Boolean).join(' · ') : '')
+                    || (s.loai === 'gop-y' ? [s.noi_dung?.gop_y, s.noi_dung?.gop_y_cover && (s.noi_dung.gop_y_cover === TAO_COVER ? 'bấm Tạo cover' : `cover: ${s.noi_dung.gop_y_cover}`)].filter(Boolean).join(' · ') : '')
                     || s.noi_dung?.ly_do || (s.loai === 'chot' ? `${s.noi_dung.phut} phút · ${s.noi_dung.dung_duoc}` : '')
                     || (s.loai === 'nhap' ? `lần ${s.noi_dung.lan} · ${s.noi_dung.dai}s` : '') || (s.loai === 'thong-bao' ? `${s.noi_dung.admin_dat}: ${s.noi_dung.ly_do}` : '')}
                 </td>

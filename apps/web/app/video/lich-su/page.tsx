@@ -38,8 +38,6 @@ export default async function LichSuVideoPage({ searchParams }: { searchParams: 
   }
   const tong = [...theoMay.values()].reduce((a, t) => ({ xong: a.xong + t.xong, phut: [...a.phut, ...t.phut], dung: a.dung + t.dung, phi: a.phi + t.phi }),
     { xong: 0, phut: [] as number[], dung: 0, phi: 0 });
-  const tb = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null);
-  const tbPhut = tb(tong.phut);
 
   return (
     <>
@@ -47,10 +45,9 @@ export default async function LichSuVideoPage({ searchParams }: { searchParams: 
       <h1>Lịch sử video — tất cả máy</h1>
 
       <div className="card settings wide">
-        <strong>So với tiêu chí V1</strong>
+        <strong>Tổng kết</strong>
         <div>
-          Đã chốt <strong>{tong.xong}</strong> video · trung bình <strong className={tbPhut != null && tbPhut <= 60 ? 'on' : 'warn'}>{tbPhut ?? '—'} phút</strong> công người
-          (đạt nếu ≤ 60) · <strong className={tong.xong && tong.dung / tong.xong >= 0.7 ? 'on' : 'warn'}>{tong.dung}/{tong.xong}</strong> dùng được
+          Đã chốt <strong>{tong.xong}</strong> video · <strong className={tong.xong && tong.dung / tong.xong >= 0.7 ? 'on' : 'warn'}>{tong.dung}/{tong.xong}</strong> dùng được
           (đạt nếu ≥ 7/10) · chi phí AI <strong>{usd(tong.phi)}</strong>{tong.xong ? ` (~${usd(tong.phi / tong.xong)}/video)` : ''}
         </div>
       </div>
@@ -58,15 +55,15 @@ export default async function LichSuVideoPage({ searchParams }: { searchParams: 
       <h2>Theo máy</h2>
       <div className="card scroll">
         <table>
-          <thead><tr><th>Máy</th><th>Số video</th><th>Đã chốt</th><th>Phút TB</th><th>Dùng được</th><th>Chi phí AI</th></tr></thead>
+          <thead><tr><th>Máy</th><th>Số video</th><th>Đã chốt</th><th>Dùng được</th><th>Chi phí AI</th></tr></thead>
           <tbody>
             {[...theoMay.entries()].map(([k, t]) => (
               <tr key={k}>
                 <td><Link href={`/video/lich-su?may=${k}`}>{tenMay.get(k) ?? '(máy đã xóa)'}</Link></td>
-                <td>{t.so}</td><td>{t.xong}</td><td>{tb(t.phut) ?? '—'}</td><td>{t.xong ? `${t.dung}/${t.xong}` : '—'}</td><td>{usd(t.phi)}</td>
+                <td>{t.so}</td><td>{t.xong}</td><td>{t.xong ? `${t.dung}/${t.xong}` : '—'}</td><td>{usd(t.phi)}</td>
               </tr>
             ))}
-            {!theoMay.size && <tr><td colSpan={6} className="muted">Chưa có video nào.</td></tr>}
+            {!theoMay.size && <tr><td colSpan={5} className="muted">Chưa có video nào.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -77,7 +74,7 @@ export default async function LichSuVideoPage({ searchParams }: { searchParams: 
       </div>
       <div className="card scroll">
         <table>
-          <thead><tr><th>Video</th><th>Máy</th><th>Trạng thái</th><th>Người làm</th><th>Tạo / cập nhật</th><th>Phút công</th><th>Chi phí AI</th></tr></thead>
+          <thead><tr><th>Video</th><th>Máy</th><th>Trạng thái</th><th>Người làm</th><th>Tạo / cập nhật</th><th>Kết quả</th><th>Chi phí AI</th></tr></thead>
           <tbody>
             {ds.map((v) => (
               <tr key={v.id}>
@@ -86,7 +83,7 @@ export default async function LichSuVideoPage({ searchParams }: { searchParams: 
                 <td className={v.trang_thai === 'loi' ? 'warn' : v.trang_thai === 'xong' ? 'on' : v.trang_thai === 'huy' ? 'off' : ''}>{nhanTrangThai(v.trang_thai)}</td>
                 <td>{tenNguoi.get(v.tao_boi) ?? '—'}</td>
                 <td className="meta">{formatDateTime(v.created_at)}<br />{formatDateTime(v.updated_at)}</td>
-                <td>{v.phut_cong ?? '—'}{v.dung_duoc && <div className="meta">{DUNG_DUOC[v.dung_duoc]}</div>}</td>
+                <td>{v.dung_duoc ? DUNG_DUOC[v.dung_duoc] : '—'}</td>
                 <td>{usd(phi.get(v.id) ?? 0)}</td>
               </tr>
             ))}

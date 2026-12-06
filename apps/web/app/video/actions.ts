@@ -115,9 +115,8 @@ export async function chot(_: string | null, f: FormData): Promise<string | null
   const denied = await can('duyet');
   if (denied) return denied;
   const job = s(f, 'job');
-  const phut = Number(s(f, 'phut'));
-  if (!Number.isFinite(phut) || phut < 0) return 'Nhập số phút người đã bỏ ra cho video này.';
-  return goiRpc('video_chot', { p_job: job, p_phut: Math.round(phut), p_dung_duoc: s(f, 'dung_duoc') || 'co' }, `/video/${job}`);
+  // 2026-12-06: bỏ đếm phút công người (video editor đã chốt dùng được) → gửi null
+  return goiRpc('video_chot', { p_job: job, p_phut: null, p_dung_duoc: s(f, 'dung_duoc') || 'co' }, `/video/${job}`);
 }
 
 // ───────────── Admin ─────────────

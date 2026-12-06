@@ -145,7 +145,7 @@ export default async function VideoChiTiet({ params }: { params: Promise<{ id: s
             </details>
           )}
           {v.trang_thai === 'xong'
-            ? <p className="on">Đã chốt · {v.phut_cong} phút công người · {v.dung_duoc === 'co' ? 'dùng được' : v.dung_duoc === 'sua-nhieu' ? 'phải sửa nhiều' : 'không dùng được'}</p>
+            ? <p className="on">Đã chốt{v.phut_cong != null ? ` · ${v.phut_cong} phút công người` : ''} · {v.dung_duoc === 'co' ? 'dùng được' : v.dung_duoc === 'sua-nhieu' ? 'phải sửa nhiều' : 'không dùng được'}</p>
             : duyet ? <GopYChot job={id} /> : <p className="meta">Chờ người duyệt xem.</p>}
         </div>
       )}
@@ -192,7 +192,7 @@ export default async function VideoChiTiet({ params }: { params: Promise<{ id: s
                 <td>
                   {s.noi_dung?.ghi_chu
                     || (s.loai === 'gop-y' ? [s.noi_dung?.gop_y, s.noi_dung?.gop_y_cover && (s.noi_dung.gop_y_cover === TAO_COVER ? 'bấm Tạo cover' : `cover: ${s.noi_dung.gop_y_cover}`)].filter(Boolean).join(' · ') : '')
-                    || s.noi_dung?.ly_do || (s.loai === 'chot' ? `${s.noi_dung.phut} phút · ${s.noi_dung.dung_duoc}` : '')
+                    || s.noi_dung?.ly_do || (s.loai === 'chot' ? [s.noi_dung.phut != null && `${s.noi_dung.phut} phút`, s.noi_dung.dung_duoc].filter(Boolean).join(' · ') : '')
                     || (s.loai === 'nhap' ? `lần ${s.noi_dung.lan} · ${s.noi_dung.dai}s` : '') || (s.loai === 'thong-bao' ? `${s.noi_dung.admin_dat}: ${s.noi_dung.ly_do}` : '')}
                 </td>
               </tr>

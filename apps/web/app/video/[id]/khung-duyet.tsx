@@ -89,11 +89,6 @@ export function GopYChot({ job }: { job: string }) {
         <input type="hidden" name="job" value={job} />
         <strong>Chốt bản cuối</strong>
         <label>
-          <span>Tổng số phút người đã bỏ ra cho video này</span>
-          <span className="meta">Tính cả xem, duyệt, chuẩn bị cảnh trám, chỉnh CapCut. Không tính lúc máy tự chạy.</span>
-          <input type="number" name="phut" min={0} required />
-        </label>
-        <label>
           <span>Bản nháp dùng được không?</span>
           <select name="dung_duoc" defaultValue="co">
             <option value="co">Dùng được, chỉnh nhẹ</option>

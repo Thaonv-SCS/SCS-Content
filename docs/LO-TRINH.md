@@ -20,6 +20,7 @@ App gồm 2 repo:
 | Giai đoạn 1.5 | Viết content + quản lý sản phẩm WooCommerce | ✅ Xong 2026-11-18 |
 | Video editor | Dựng video ngắn tự động từ footage (V1 → V3 → V2) | 🔄 V3 đang chạy thật (giai đoạn 4) |
 | Dự án video | Tiền kỳ: ý tưởng → kế hoạch → kịch bản → shotlist → nối Video editor (A → B → C) | 🔄 Đang làm giai đoạn A — `docs/KE-HOACH-DU-AN-VIDEO.md` |
+| Đăng bài (C1) | Đăng video lên Facebook / TikTok / Instagram qua Buffer: caption, lịch đăng, hàng chờ 10 chỗ, cần đăng tay, số liệu | 🔄 Bước 3 code xong, chờ chạy thử — `docs/KE-HOACH-DANG-BAI.md` |
 | Giai đoạn 2 | Phân tích hình ảnh để học gu | ⏳ Chưa làm |
 | Giai đoạn 3 | Mẫu ảnh đăng bài (template) | ⏳ Chưa làm |
 
@@ -72,6 +73,9 @@ Dựng video ngắn dọc 9:16 (TikTok / Reels / Shorts) từ footage có lời 
 App làm như một đội sản xuất: strategist → scriptwriter → director → editor. Nhập 1 ý tưởng → ① Ý tưởng → ② Kế hoạch nội dung → ③ Kịch bản → ④ Đạo diễn + shotlist → quay → Video editor. Chọn *làm nhanh* (tự chạy) hoặc *qua các bước duyệt*.
 - Giai đoạn A (đang làm): kho tri thức (thương hiệu, dữ liệu khán giả, 6 khuôn video) + ý tưởng → kế hoạch → kịch bản. B: shotlist + nối editor. C: lịch đăng, caption, số liệu sau đăng → học lại.
 - Trần chi phí riêng $3/ngày (chỉnh được). Chi tiết, trạng thái từng phần, việc chủ shop chuẩn bị: `docs/KE-HOACH-DU-AN-VIDEO.md`.
+
+## Đăng bài (giai đoạn C1) 🔄
+Chốt 2026-12-06. Video chốt (hoặc dựng tay) → dán link Drive → admin viết caption (nút AI khi cần) → chọn kênh + giờ → Duyệt. App tải video lên Buffer thành bài nháp ngay (không chiếm chỗ), GitHub Actions mỗi 2 giờ lên lịch bài trong 26 giờ tới khi còn chỗ (gói miễn phí 10 chỗ), cập nhật đã đăng / lỗi, lấy số liệu mỗi sáng. Chi tiết: `docs/KE-HOACH-DANG-BAI.md`.
 
 ## Giai đoạn 2 — Phân tích hình ảnh để học gu ⏳
 AI xem ảnh (cầu thủ, giày, bối cảnh) trong các tin mày Chọn / Bỏ ở bản tin → hiểu gu, chọn tin và ảnh sát gu hơn.

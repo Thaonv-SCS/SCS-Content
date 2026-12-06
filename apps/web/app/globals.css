@@ -277,3 +277,19 @@ body:has(.thanh-tai) { cursor: progress; }
 .phan-quyen-luoi > div { display: flex; flex-direction: column; gap: 4px; }
 .phan-quyen-bang td, .phan-quyen-bang th { padding: 2px 8px 2px 0; }
 .phan-quyen-bang input { width: auto; margin: 0; }
+
+/* ───── Đăng bài: lịch tuần / ngày ───── */
+.lich-dieu-huong { gap: 14px; align-items: center; margin: 16px 0 8px; }
+.lich-tuan { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.lich-ngay { border: 1px solid var(--border); border-radius: 8px; padding: 6px; min-height: 140px; display: flex; flex-direction: column; gap: 6px; background: var(--surface); }
+.lich-hom-nay { border-color: var(--accent); }
+.lich-ngay-ten { font-size: 12px; font-weight: 600; text-decoration: none; }
+.lich-bai { display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); font-size: 13px; text-decoration: none; color: inherit; overflow-wrap: anywhere; }
+.lich-bai:hover { border-color: var(--accent); text-decoration: none; }
+.lich-soan { border-style: dashed; opacity: .75; }
+.lich-kenh { display: flex; flex-wrap: wrap; gap: 3px; }
+.lich-kenh .chip { padding: 0 6px; font-size: 11px; }
+.lich-dong { display: flex; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.lich-dong:last-child { border-bottom: 0; }
+.lich-gio { min-width: 56px; }
+@media (max-width: 800px) { .lich-tuan { grid-template-columns: 1fr; } .lich-ngay { min-height: 0; } }

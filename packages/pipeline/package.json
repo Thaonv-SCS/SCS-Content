@@ -11,14 +11,16 @@
     "pipeline": "tsx --env-file-if-exists=../../.env src/run.ts",
     "style": "tsx --env-file-if-exists=../../.env src/style.ts",
     "check-github": "tsx --env-file-if-exists=../../.env src/check-github.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "dang-bai": "tsx --env-file-if-exists=../../.env src/dang-bai.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.3.0",
     "@app/connectors": "*",
     "@app/core": "*",
     "@supabase/supabase-js": "^2.118.0",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "@app/dang-bai": "*"
   },
   "devDependencies": {
     "tsx": "^4.23.15"

@@ -1,0 +1,124 @@
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import { requireQuyen } from '@/lib/auth';
+import { formatDateTime } from '@/lib/format';
+import { supabaseServer } from '@/lib/supabase';
+import { TuLamMoi } from '../../video/tu-lam-moi';
+import { SO_LIEU, TEN_KENH, trangThaiKenh } from '../chung';
+import { FormBai } from '../form-bai';
+import { DangTayForm, ThuLaiForm, XoaBaiForm } from '../kenh-nut';
+
+type Kenh = {
+  id: string; kenh: string; kieu: string | null; trang_thai: string; gio_dang: string | null; tre: boolean;
+  da_dang_luc: string | null; link: string | null; loi: string | null;
+  so_lieu: Record<string, number> | null; so_lieu_moc: Record<string, Record<string, number>>; so_lieu_luc: string | null;
+};
+
+const so = (v: number | undefined, ma: string) =>
+  v == null ? '—' : ma === 'engagementRate' ? `${Number(v).toFixed(1)}%` : Math.round(Number(v)).toLocaleString('vi-VN');
+
+export default async function BaiDang({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  await requireQuyen('dang-bai');
+  const supabase = await supabaseServer();
+  const { data: b } = await supabase.from('dang_bai').select('*, dang_bai_kenh(*)').eq('id', id).maybeSingle();
+  if (!b) notFound();
+  const { data: v } = b.video_job_id
+    ? await supabase.from('video_jobs').select('id, ten, ket_qua').eq('id', b.video_job_id).maybeSingle()
+    : { data: null };
+  const kenh = ((b.dang_bai_kenh ?? []) as Kenh[]).sort((x, y) => x.kenh.localeCompare(y.kenh));
+  const dangChay = b.viec === 'dang-chay' || kenh.some((k) => k.trang_thai === 'cho-chuan-bi');
+  const fileChot = (v?.ket_qua as { file?: string } | null)?.file ?? null;
+  const coSoLieu = kenh.some((k) => k.so_lieu);
+
+  return (
+    <>
+      <TuLamMoi bat={dangChay} giay={10} />
+      <p><Link href="/dang-bai">← Đăng bài</Link></p>
+      <div className="inline title-row">
+        <h1>{b.ten}</h1>
+        <span className="badge">{b.trang_thai === 'soan' ? 'Đang soạn' : b.trang_thai === 'da-duyet' ? 'Đã duyệt' : 'Đã xóa'}</span>
+      </div>
+      <p className="meta">
+        {b.nguon === 'video' && v ? <>Từ Video editor: <Link href={`/video/${v.id}`}>{v.ten}</Link></> : 'Video dựng tay'}
+        {b.dai_giay ? ` · dài ${Math.round(Number(b.dai_giay))}s` : ''}
+        {b.dung_luong ? ` · ${(Number(b.dung_luong) / 1048576).toFixed(0)} MB` : ''}
+        {b.buffer_asset_id ? ' · video đã có trên Buffer' : ''}
+        {b.duyet_luc ? ` · duyệt lúc ${formatDateTime(b.duyet_luc)}` : ''}
+      </p>
+      {b.viec === 'dang-chay' && <p className="meta">⏳ Đang chạy (tải video lên Buffer / AI viết caption)… trang tự cập nhật.</p>}
+      {b.loi && <p className="warn">⚠ {b.loi}</p>}
+
+      {!!kenh.length && (
+        <div className="card">
+          <h2 className="md-h">Từng kênh</h2>
+          <table>
+            <tbody>
+              {kenh.map((k) => {
+                const tt = trangThaiKenh(k.trang_thai);
+                return (
+                  <tr key={k.id}>
+                    <td><strong>{TEN_KENH[k.kenh]}</strong>{k.kieu && <div className="meta">{k.kieu === 'post' ? 'bài video thường' : k.kieu}</div>}</td>
+                    <td>
+                      <span className={tt.lop}>{tt.ten}</span>
+                      {k.gio_dang && <div className="meta">{k.trang_thai === 'da-dang' || k.trang_thai === 'dang-tay' ? 'đăng' : 'giờ đăng'} {formatDateTime(k.da_dang_luc ?? k.gio_dang)}{k.tre ? ' (trễ giờ hẹn vì Buffer hết chỗ)' : ''}</div>}
+                      {k.loi && <div className="warn">{k.loi}</div>}
+                    </td>
+                    <td>{k.link && <a href={k.link} target="_blank">Xem bài ↗</a>}</td>
+                    <td>
+                      {k.trang_thai === 'loi' && (
+                        <div className="settings">
+                          <ThuLaiForm kenhId={k.id} />
+                          <DangTayForm kenhId={k.id} />
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {coSoLieu && (
+        <div className="card scroll">
+          <h2 className="md-h">Số liệu sau đăng</h2>
+          <table>
+            <thead>
+              <tr><th>Kênh</th><th>Mốc</th>{SO_LIEU.map((m) => <th key={m.ma}>{m.ten}</th>)}</tr>
+            </thead>
+            <tbody>
+              {kenh.filter((k) => k.so_lieu).flatMap((k) => {
+                const dong: [string, Record<string, number>][] = [
+                  ...(['1d', '7d', '30d'] as const).filter((m) => k.so_lieu_moc?.[m]).map((m) => [`sau ${m.replace('d', ' ngày')}`, k.so_lieu_moc[m]] as [string, Record<string, number>]),
+                  ['mới nhất', k.so_lieu!],
+                ];
+                return dong.map(([moc, sl], i) => (
+                  <tr key={`${k.id}-${moc}`}>
+                    <td>{i === 0 ? TEN_KENH[k.kenh] : ''}</td>
+                    <td className="meta">{moc}</td>
+                    {SO_LIEU.map((m) => <td key={m.ma}>{so(sl[m.ma], m.ma)}</td>)}
+                  </tr>
+                ));
+              })}
+            </tbody>
+          </table>
+          <p className="meta">Buffer cập nhật số liệu mỗi ngày (chỉ bài trong 31 ngày gần nhất).</p>
+        </div>
+      )}
+
+      <FormBai
+        fileChot={fileChot}
+        bai={{
+          id: b.id, ten: b.ten, nguon: b.nguon, link_drive: b.link_drive, san_pham: b.san_pham, ghi_chu: b.ghi_chu,
+          caption: b.caption ?? '', kenh: b.kenh ?? [], gio_dang: b.gio_dang, trang_thai: b.trang_thai, dang_chay: b.viec === 'dang-chay',
+        }}
+      />
+
+      {b.trang_thai !== 'huy' && (
+        <details className="card"><summary className="meta">Không đăng bài này nữa?</summary><XoaBaiForm id={b.id} /></details>
+      )}
+    </>
+  );
+}

@@ -1,0 +1,17 @@
+{
+  "name": "@app/dang-bai",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.3.0",
+    "@app/core": "*",
+    "@supabase/supabase-js": "^2.118.0",
+    "@app/du-an": "*"
+  }
+}

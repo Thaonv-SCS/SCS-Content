@@ -61,6 +61,7 @@ export function menuCua(me: Me | null): { href: string; label: string }[] {
     { href: '/images', label: 'Up ảnh sản phẩm', ok: co(me, 'up-anh') },
     { href: '/du-an', label: 'Dự án video', ok: coDuAn(me) },
     { href: '/video', label: 'Video editor', ok: me.videoQuyen.length > 0 },
+    { href: '/dang-bai', label: 'Đăng bài', ok: co(me, 'dang-bai') },
     { href: '/captions', label: 'Kho caption', ok: co(me, 'ban-tin-ql') },
     { href: '/raw', label: 'Bài thô', ok: co(me, 'ban-tin-ql') },
     { href: '/sources', label: 'Nguồn', ok: co(me, 'ban-tin-ql') },

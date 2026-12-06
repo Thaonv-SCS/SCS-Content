@@ -28,7 +28,7 @@ export const DS_SUY_NGHI: { ma: MucSuyNghi; ten: string }[] = [
 
 export interface ViecAI {
   ma: string;
-  nhom: 'Post sản phẩm' | 'Dự án video' | 'Bản tin';
+  nhom: 'Post sản phẩm' | 'Dự án video' | 'Bản tin' | 'Đăng bài';
   ten: string;
   /** purpose trong llm_calls — để tính giá trung bình thật */
   purposes: string[];
@@ -45,6 +45,7 @@ export const VIEC_AI: ViecAI[] = [
   { ma: 'du-an:doan', nhom: 'Dự án video', ten: 'Viết lại 1 đoạn kịch bản', purposes: ['du-an:doan'], macDinh: { model: SONNET, effort: 'medium' } },
   { ma: 'du-an:shotlist', nhom: 'Dự án video', ten: 'Đạo diễn + Shotlist', purposes: ['du-an:shotlist'], macDinh: { model: SONNET, effort: 'medium' } },
   { ma: 'du-an:insight', nhom: 'Dự án video', ten: 'Tóm tắt insight khán giả', purposes: ['du-an:insight'], macDinh: { model: OPUS, effort: 'medium' } },
+  { ma: 'dang-bai:caption', nhom: 'Đăng bài', ten: 'Viết caption bài đăng', purposes: ['dang-bai:caption'], macDinh: { model: SONNET, effort: 'low' } },
   { ma: 'enrich', nhom: 'Bản tin', ten: 'Viết bài từ tin', purposes: ['enrich'], macDinh: { model: OPUS, effort: 'medium' } },
   { ma: 'style-notes', nhom: 'Bản tin', ten: 'Rút văn phong từ kho caption', purposes: ['style-notes'], macDinh: { model: OPUS, effort: 'medium' } },
 ];

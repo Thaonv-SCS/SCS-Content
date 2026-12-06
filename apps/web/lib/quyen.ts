@@ -3,7 +3,7 @@
  * File không import gì → dùng được cả ở trình duyệt.
  */
 
-export type QuyenModule = 'ban-tin' | 'ban-tin-ql' | 'san-pham' | 'cap-nhat' | 'up-anh' | 'chi-phi';
+export type QuyenModule = 'ban-tin' | 'ban-tin-ql' | 'san-pham' | 'cap-nhat' | 'up-anh' | 'dang-bai' | 'chi-phi';
 
 export const NHOM_QUYEN: { nhom: string; muc: { ma: QuyenModule; ten: string; mo_ta: string }[] }[] = [
   {
@@ -20,6 +20,10 @@ export const NHOM_QUYEN: { nhom: string; muc: { ma: QuyenModule; ten: string; mo
       { ma: 'cap-nhat', ten: 'Cập nhật sản phẩm', mo_ta: 'giá, size, tồn kho' },
       { ma: 'up-anh', ten: 'Up ảnh sản phẩm', mo_ta: 'ảnh mô tả, ảnh đại diện, video' },
     ],
+  },
+  {
+    nhom: 'Đăng bài',
+    muc: [{ ma: 'dang-bai', ten: 'Đăng bài', mo_ta: 'tạo bài đăng, viết caption, duyệt + lên lịch qua Buffer, xem số liệu' }],
   },
   { nhom: 'Khác', muc: [{ ma: 'chi-phi', ten: 'Xem chi phí AI', mo_ta: 'tiền AI ở các trang được vào' }] },
 ];

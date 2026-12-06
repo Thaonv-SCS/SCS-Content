@@ -1,0 +1,34 @@
+name: Dang bai (hang cho Buffer)
+
+# Mỗi 2 giờ: cập nhật bài đã lên lịch, đẩy bài chờ vào Buffer khi còn chỗ; 07:xx giờ VN lấy số liệu sau đăng.
+# Kế hoạch: docs/KE-HOACH-DANG-BAI.md. Cần secret BUFFER_API_KEY (cùng khóa Buffer ở Netlify).
+on:
+  schedule:
+    - cron: '20 */2 * * *'
+  workflow_dispatch:
+    inputs:
+      so_lieu:
+        description: 'Lấy luôn số liệu sau đăng'
+        type: boolean
+        default: false
+
+concurrency:
+  group: dang-bai
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run dang-bai -- ${{ inputs.so_lieu && '--so-lieu' || '' }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}

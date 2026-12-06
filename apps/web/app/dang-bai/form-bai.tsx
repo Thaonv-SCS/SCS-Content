@@ -1,0 +1,130 @@
+'use client';
+
+import { useActionState, useState } from 'react';
+import { KENH_GIAO_DIEN } from './chung';
+import { luuBai, rutVeSua, taoBaiTay, vietCaptionAI } from './actions';
+
+/** ISO → giá trị ô chọn ngày giờ theo giờ Việt Nam ("2026-12-08T19:30"). */
+export function gioOChon(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const d = new Date(new Date(iso).getTime() + 7 * 3600_000);
+  return d.toISOString().slice(0, 16);
+}
+
+function KetQua({ loi, pending, cho = 'Đang gửi…' }: { loi: string | null; pending: boolean; cho?: string }) {
+  if (pending) return <span className="meta">{cho}</span>;
+  if (!loi) return null;
+  return <span className={loi.startsWith('✓') || loi.startsWith('AI đang') ? 'on' : 'warn'}>{loi}</span>;
+}
+
+export interface BaiForm {
+  id?: string;
+  ten: string;
+  nguon: 'video' | 'tay';
+  link_drive: string | null;
+  san_pham: string | null;
+  ghi_chu: string | null;
+  caption: string;
+  kenh: string[];
+  gio_dang: string | null;
+  trang_thai: string;
+  dang_chay: boolean;
+}
+
+export function FormBai({ bai, fileChot }: { bai: BaiForm; fileChot?: string | null }) {
+  const [loiLuu, actLuu, dangLuu] = useActionState(bai.id ? luuBai : taoBaiTay, null);
+  const [loiAI, actAI, dangAI] = useActionState(vietCaptionAI, null);
+  const [caption, setCaption] = useState(bai.caption);
+  // AI viết xong (trang tự tải lại) → đưa caption mới vào ô
+  const [goc, setGoc] = useState(bai.caption);
+  if (bai.caption !== goc) { setGoc(bai.caption); setCaption(bai.caption); }
+  const khoa = bai.trang_thai !== 'soan';
+  const ban = dangLuu || dangAI || bai.dang_chay;
+  return (
+    <form action={actLuu} className="settings wide card">
+      {bai.id && <input type="hidden" name="id" value={bai.id} />}
+      <fieldset disabled={khoa} className="settings wide" style={{ border: 0, padding: 0, margin: 0 }}>
+        <label>
+          <strong>Tên bài đăng</strong>
+          <input name="ten" defaultValue={bai.ten} required />
+        </label>
+        <label>
+          <strong>Link Google Drive của video</strong>
+          <span className="meta">
+            Chuột phải video trên Drive → Chia sẻ → "Bất kỳ ai có đường liên kết" → Sao chép đường liên kết.
+            {fileChot && <> File chốt trên máy dựng: <code>{fileChot}</code></>}
+          </span>
+          <input name="link_drive" defaultValue={bai.link_drive ?? ''} placeholder="https://drive.google.com/file/d/…/view" />
+        </label>
+        {bai.nguon === 'tay' && (
+          <>
+            <label>
+              <strong>Sản phẩm</strong>
+              <span className="meta">Tên / mã sản phẩm trong video (để AI viết caption đúng)</span>
+              <input name="san_pham" defaultValue={bai.san_pham ?? ''} />
+            </label>
+            <label>
+              <strong>Ý chính của video</strong>
+              <textarea name="ghi_chu" rows={2} defaultValue={bai.ghi_chu ?? ''} />
+            </label>
+          </>
+        )}
+        <label>
+          <strong>Caption</strong>
+          <span className="meta">Dùng chung Facebook / TikTok / Instagram. Admin tự viết; cần thì bấm nút AI bên dưới (tốn phí).</span>
+          <textarea name="caption" rows={10} value={caption} onChange={(e) => setCaption(e.target.value)} />
+          <span className="meta">{caption.length} ký tự</span>
+        </label>
+        {bai.id && (
+          <div className="inline wrap">
+            <input name="yeu_cau" placeholder='Yêu cầu cho AI (không bắt buộc), vd "ngắn hơn, nhấn giá 1.610K"' style={{ flex: 1, minWidth: 260, marginTop: 0 }} />
+            <button type="submit" formAction={actAI} className="ghost" disabled={ban}>✍ Viết caption bằng AI (~$0,02)</button>
+            <KetQua loi={loiAI} pending={dangAI} />
+          </div>
+        )}
+        <div>
+          <strong>Kênh đăng</strong>
+          <div className="inline wrap">
+            {KENH_GIAO_DIEN.map((k) => (
+              <label key={k.ma} className="inline">
+                <input type="checkbox" name="kenh" value={k.ma} defaultChecked={bai.kenh.includes(k.ma)} /> {k.ten}
+              </label>
+            ))}
+          </div>
+          <span className="meta">Facebook: video dài hơn 4 phút tự đăng dạng bài video thường, còn lại đăng Reel. Instagram: Reel.</span>
+        </div>
+        <label>
+          <strong>Giờ đăng (giờ Việt Nam)</strong>
+          <input type="datetime-local" name="gio_dang" defaultValue={gioOChon(bai.gio_dang)} style={{ width: 'auto' }} />
+        </label>
+      </fieldset>
+      {!khoa ? (
+        <div className="actions">
+          <button type="submit" name="hanh_dong" value="luu" className="ghost" disabled={ban}>Lưu nháp</button>
+          {bai.id && <button type="submit" name="hanh_dong" value="duyet" disabled={ban}>✓ Duyệt &amp; đưa vào hàng chờ</button>}
+          {!bai.id && <button type="submit" disabled={ban}>Tạo bài đăng</button>}
+          <KetQua loi={loiLuu} pending={dangLuu} />
+        </div>
+      ) : (
+        <>
+          <KetQua loi={loiLuu} pending={false} />
+          <RutVe id={bai.id!} />
+        </>
+      )}
+    </form>
+  );
+}
+
+function RutVe({ id }: { id: string }) {
+  const [loi, act, dang] = useActionState(rutVeSua, null);
+  return (
+    <div className="actions">
+      <span className="meta">Bài đã duyệt. Muốn sửa caption / giờ / kênh:</span>
+      <button type="submit" formAction={act} name="id" value={id} className="ghost" disabled={dang}
+        onClick={(e) => { if (!confirm('Rút bài về sửa? Bài nháp / bài đã lên lịch trên Buffer (kênh chưa đăng) sẽ bị gỡ.')) e.preventDefault(); }}>
+        ↩ Rút về sửa
+      </button>
+      <KetQua loi={loi} pending={dang} />
+    </div>
+  );
+}

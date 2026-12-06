@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { requireVideo } from '@/lib/auth';
+import { co, requireVideo } from '@/lib/auth';
+import { TaoTuVideoForm } from '../../dang-bai/kenh-nut';
 import { formatDateTime } from '@/lib/format';
 import { supabaseServer } from '@/lib/supabase';
 import { mayDangLam, nhanTrangThai, TAO_COVER, usd } from '@/lib/video';
@@ -138,14 +139,17 @@ export default async function VideoChiTiet({ params }: { params: Promise<{ id: s
               </div>
             )}
           </div>
-          <p className="meta">File đầy đủ trên máy dựng: <code>{nhap.file}</code>{nhap.cover_file && <> · cover: <code>{nhap.cover_file}</code></>}</p>
+          <p className="meta">{v.trang_thai === 'xong' ? 'File chốt (tải lên Drive để đăng)' : 'File đầy đủ trên máy dựng'}: <code>{nhap.file}</code>{nhap.cover_file && <> · cover: <code>{nhap.cover_file}</code></>}</p>
           {!!nhap.loi_nghi_ngo?.length && (
             <details><summary className="warn">Máy nghi ngờ {nhap.loi_nghi_ngo.length} chỗ (xem lại giúp)</summary>
               <ul>{nhap.loi_nghi_ngo.map((l: any, i: number) => <li key={i}>giây {Number(l.giay).toFixed(1)} — {l.muc}: {l.mo_ta}</li>)}</ul>
             </details>
           )}
           {v.trang_thai === 'xong'
-            ? <p className="on">Đã chốt{v.phut_cong != null ? ` · ${v.phut_cong} phút công người` : ''} · {v.dung_duoc === 'co' ? 'dùng được' : v.dung_duoc === 'sua-nhieu' ? 'phải sửa nhiều' : 'không dùng được'}</p>
+            ? <div className="inline wrap">
+                <p className="on">Đã chốt{v.phut_cong != null ? ` · ${v.phut_cong} phút công người` : ''} · {v.dung_duoc === 'co' ? 'dùng được' : v.dung_duoc === 'sua-nhieu' ? 'phải sửa nhiều' : 'không dùng được'}</p>
+                {co(me, 'dang-bai') && <TaoTuVideoForm video={id} />}
+              </div>
             : duyet ? <GopYChot job={id} /> : <p className="meta">Chờ người duyệt xem.</p>}
         </div>
       )}

@@ -1,0 +1,186 @@
+/**
+ * Nói chuyện với Buffer (https://developers.buffer.com). Khóa cá nhân BUFFER_API_KEY chỉ nằm ở máy chủ
+ * (Netlify / GitHub Actions / .env) — KHÔNG BAO GIỜ đưa ra trình duyệt.
+ * Đã thử thật 2026-12-06: tải video 576 MB từ link Drive (19s), tạo bài nháp, đọc số liệu (docs/KE-HOACH-DANG-BAI.md).
+ */
+
+const API = 'https://api.buffer.com';
+const UPLOAD_URL = 'https://uploads.buffer.com/uploads/url';
+
+export type Kenh = 'facebook' | 'tiktok' | 'instagram';
+export const KENH: { ma: Kenh; ten: string }[] = [
+  { ma: 'facebook', ten: 'Facebook' },
+  { ma: 'tiktok', ten: 'TikTok' },
+  { ma: 'instagram', ten: 'Instagram' },
+];
+
+/** Facebook: video dài hơn mức này đăng dạng bài video thường (chủ shop chốt 2026-12-06: 4 phút), ngắn hơn đăng Reel. */
+export const FB_VIDEO_THUONG_GIAY = 240;
+
+function khoa(): string {
+  const k = process.env.BUFFER_API_KEY?.trim();
+  if (!k) throw new Error('Máy chủ chưa có BUFFER_API_KEY (khóa Buffer) — admin thêm vào cấu hình Netlify / GitHub.');
+  return k;
+}
+
+export class LoiBuffer extends Error {}
+
+/** Gửi 1 truy vấn GraphQL. Lỗi mạng / lỗi Buffer → LoiBuffer với lời dễ hiểu. */
+export async function goi<T = any>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
+  const r = await fetch(API, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${khoa()}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query, variables }),
+  });
+  if (r.status === 401) throw new LoiBuffer('Khóa Buffer sai hoặc đã bị xóa (HTTP 401).');
+  if (r.status === 429) throw new LoiBuffer(`Buffer báo gọi quá nhiều lần, chờ ${r.headers.get('retry-after') ?? '?'} giây rồi thử lại.`);
+  const j = (await r.json().catch(() => null)) as { data?: T; errors?: { message: string }[] } | null;
+  if (!r.ok || !j) throw new LoiBuffer(`Buffer lỗi HTTP ${r.status}`);
+  if (j.errors?.length) throw new LoiBuffer(`Buffer: ${j.errors.map((e) => e.message).join('; ')}`);
+  return j.data as T;
+}
+
+let _org: string | null = null;
+/** Tài khoản Buffer của shop có 1 tổ chức ("My organization"). */
+export async function toChuc(): Promise<string> {
+  if (_org) return _org;
+  const d = await goi<{ account: { organizations: { id: string }[] } }>('query { account { organizations { id } } }');
+  _org = d.account.organizations[0]?.id ?? null;
+  if (!_org) throw new LoiBuffer('Tài khoản Buffer chưa có tổ chức nào.');
+  return _org;
+}
+
+/** Kênh đang kết nối: {facebook: id, tiktok: id, instagram: id} (lấy kênh đầu tiên mỗi loại). */
+export async function cacKenh(): Promise<Partial<Record<Kenh, { id: string; ten: string; tamDung: boolean }>>> {
+  const d = await goi<{ channels: { id: string; name: string; service: string; isQueuePaused: boolean }[] }>(
+    'query($o: OrganizationId!) { channels(input: { organizationId: $o }) { id name service isQueuePaused } }',
+    { o: await toChuc() },
+  );
+  const ra: Partial<Record<Kenh, { id: string; ten: string; tamDung: boolean }>> = {};
+  for (const c of d.channels) {
+    const k = c.service as Kenh;
+    if (KENH.some((x) => x.ma === k) && !ra[k]) ra[k] = { id: c.id, ten: c.name, tamDung: c.isQueuePaused };
+  }
+  return ra;
+}
+
+/** Chỗ lên lịch: gói miễn phí tối đa 10 bài CHO CẢ TÀI KHOẢN (mọi kênh cộng lại). Bài nháp không tính. */
+export async function choTrong(): Promise<{ toiDa: number; dangDung: number; con: number }> {
+  const o = await toChuc();
+  const d = await goi<{ account: { organizations: { id: string; limits: { scheduledPosts: number } }[] } }>(
+    'query { account { organizations { id limits { scheduledPosts } } } }',
+  );
+  const toiDa = d.account.organizations.find((x) => x.id === o)?.limits.scheduledPosts ?? 10;
+  let dangDung = 0;
+  let sau: string | null = null;
+  for (let i = 0; i < 10; i++) {
+    const p: any = await goi(
+      `query($o: OrganizationId!, $sau: String) { posts(first: 50, after: $sau, input: { organizationId: $o, filter: { status: [scheduled] } }) {
+        edges { node { id } } pageInfo { hasNextPage endCursor } } }`,
+      { o, sau },
+    );
+    dangDung += p.posts.edges.length;
+    if (!p.posts.pageInfo?.hasNextPage) break;
+    sau = p.posts.pageInfo.endCursor;
+  }
+  return { toiDa, dangDung, con: Math.max(toiDa - dangDung, 0) };
+}
+
+export interface TaiSan {
+  id: string;
+  status: 'ready' | 'processing' | 'failed';
+  size: number;
+  video?: { durationMs: number; width: number; height: number };
+}
+
+/** Buffer tự tải video từ 1 link công khai (vd link tải thẳng của Drive). Chờ tới khi xử lý xong (tối đa ~8 phút). */
+export async function taiVideoTuLink(url: string, ten: string): Promise<TaiSan> {
+  const r = await fetch(UPLOAD_URL, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${khoa()}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url, metadata: { name: ten, organizationId: await toChuc() } }),
+  });
+  const chu = await r.text();
+  if (!r.ok) {
+    const ly = { 413: 'video quá nặng (tối đa 1 GB)', 415: 'không phải file video Buffer nhận', 422: 'video hỏng / Buffer không xử lý được' }[r.status];
+    throw new LoiBuffer(`Buffer không tải được video${ly ? `: ${ly}` : ''} (HTTP ${r.status}) ${chu.slice(0, 200)}`);
+  }
+  let ts = JSON.parse(chu) as TaiSan;
+  for (let i = 0; ts.status === 'processing' && i < 48; i++) {
+    await new Promise((ok) => setTimeout(ok, 10_000));
+    const d: any = await goi(
+      'query($o: OrganizationId!, $id: AssetId!) { assets(input: { organizationId: $o, ids: [$id] }) { edges { node { id status } } } }',
+      { o: await toChuc(), id: ts.id },
+    );
+    ts = { ...ts, status: d.assets.edges[0]?.node.status ?? ts.status };
+  }
+  if (ts.status === 'failed') throw new LoiBuffer('Buffer xử lý video thất bại (file hỏng hoặc định dạng lạ).');
+  if (ts.status !== 'ready') throw new LoiBuffer('Buffer xử lý video quá lâu (> 8 phút) — thử lại sau.');
+  return ts;
+}
+
+/** Thông tin riêng từng mạng: Facebook Reel / bài video thường (dài > 4 phút), Instagram Reel. */
+export function metadataKenh(kenh: Kenh, daiGiay: number | null | undefined) {
+  if (kenh === 'facebook') return { kieu: (daiGiay ?? 0) > FB_VIDEO_THUONG_GIAY ? 'post' : 'reel', metadata: { facebook: { type: (daiGiay ?? 0) > FB_VIDEO_THUONG_GIAY ? 'post' : 'reel' } } };
+  if (kenh === 'instagram') return { kieu: 'reel', metadata: { instagram: { type: 'reel', shouldShareToFeed: true } } };
+  return { kieu: 'video', metadata: undefined };
+}
+
+const KQ_BAI = `__typename ... on PostActionSuccess { post { id status dueAt } } ... on MutationError { message }`;
+
+/** Tạo bài trên Buffer. nhap=true: bài nháp (không chiếm chỗ); false: lên lịch đăng tự động đúng giờ. */
+export async function taoBai(o: {
+  kenhId: string; kenh: Kenh; text: string; assetId: string; gio: Date; daiGiay?: number | null; nhap: boolean;
+}): Promise<{ id: string; status: string }> {
+  const { metadata } = metadataKenh(o.kenh, o.daiGiay);
+  const d: any = await goi(`mutation($input: CreatePostInput!) { createPost(input: $input) { ${KQ_BAI} } }`, {
+    input: {
+      channelId: o.kenhId,
+      text: o.text,
+      schedulingType: 'automatic',
+      mode: 'customScheduled',
+      dueAt: o.gio.toISOString(),
+      saveToDraft: o.nhap,
+      assets: [{ video: { id: o.assetId } }],
+      ...(metadata ? { metadata } : {}),
+    },
+  });
+  const kq = d.createPost;
+  if (kq.__typename !== 'PostActionSuccess') throw new LoiBuffer(kq.message || `Buffer từ chối tạo bài (${kq.__typename})`);
+  return kq.post;
+}
+
+export async function xoaBai(id: string): Promise<void> {
+  const d: any = await goi(`mutation($id: PostId!) { deletePost(input: { id: $id }) { __typename ... on MutationError { message } } }`, { id });
+  const kq = d.deletePost;
+  // bài đã không còn (bị xóa tay trên Buffer) coi như xóa xong
+  if (kq?.__typename !== 'DeletePostSuccess' && !/not found/i.test(kq?.message ?? '')) {
+    throw new LoiBuffer(kq?.message || 'Buffer không xóa được bài');
+  }
+}
+
+export interface TinhTrangBai {
+  id: string;
+  status: string; // draft | scheduled | sending | sent | error | needs_approval
+  dueAt: string | null;
+  sentAt: string | null;
+  externalLink: string | null;
+  error: { message: string } | null;
+  metrics: { type: string; value: number }[] | null;
+  metricsUpdatedAt: string | null;
+}
+
+/** Đọc lại 1 bài. null = bài không còn trên Buffer (bị xóa). */
+export async function docBai(id: string, soLieu = false): Promise<TinhTrangBai | null> {
+  try {
+    const d: any = await goi(
+      `query($id: PostId!) { post(input: { id: $id }) { id status dueAt sentAt externalLink error { message }
+        ${soLieu ? 'metrics { type value } metricsUpdatedAt' : ''} } }`,
+      { id },
+    );
+    return d.post ?? null;
+  } catch (e) {
+    if (e instanceof LoiBuffer && /not found|không tìm/i.test(e.message)) return null;
+    throw e;
+  }
+}

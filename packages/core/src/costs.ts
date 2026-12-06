@@ -62,6 +62,7 @@ export const CATEGORIES: CostCategory[] = [
       'bai-hoc': 'Rút bài học',
     },
   },
+  { key: 'dang-bai', label: 'Đăng bài', steps: { caption: 'Viết caption' } },
   { key: 'image', label: 'Làm ảnh', steps: {} },
   { key: 'voice', label: 'Giọng nói (voice)', steps: {} },
 ];

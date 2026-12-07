@@ -1,6 +1,6 @@
 # Kế hoạch: phong cách video "Đồ họa"
 
-**Đã chốt 2026-12-07.** Đang làm Đ0.
+**Đã chốt 2026-12-07.** Đ0 xong phần luật (còn khóa Gemini ở máy dựng). Đ1 xong code trên bản dev (chưa đẩy lên).
 
 Bản thử đã duyệt: `D:\SCS Video Studio\Phong cach rieng\Do Hoa\thu-nghiem\thu-FG-hay-AG-lan6.mp4`.
 
@@ -82,7 +82,7 @@ Có 6 khuôn. Khuôn nào cũng chừa góc phải dưới cho nhân vật.
 | Giai đoạn | Việc | Ai làm |
 |---|---|---|
 | **Đ0 – Chuẩn bị** | Dán khóa `GEMINI_API_KEY` vào `.env` **máy dựng** (hiện mới có ở Content APP).<br>Chốt giọng.<br>Viết lại `luat-dung.md` + `thong-so.json` của Đồ họa (hiện đang là bản chép của review-tren-san). | Chủ shop: khóa, giọng<br>Claude: luật |
-| **Đ1 – Máy dựng theo kế hoạch cảnh** | Biến code thử thành công cụ chung: khuôn bố cục, chữ theo lời, hiệu ứng, nhân vật cử động, âm thanh theo nghĩa, màn kết.<br>Thử: dựng lại video FG/AG từ một file kế hoạch phải ra giống lần 6. | Claude |
+| **Đ1 – Máy dựng theo kế hoạch cảnh** ✅ code xong 2026-12-07 (`cong-cu/dung-do-hoa.py`, ví dụ kế hoạch: `Do Hoa/vi-du-ke-hoach-canh.json`) | Biến code thử thành công cụ chung: khuôn bố cục, chữ theo lời, hiệu ứng, nhân vật cử động, âm thanh theo nghĩa, màn kết.<br>Thử: dựng lại video FG/AG từ một file kế hoạch phải ra giống lần 6. | Claude |
 | **Đ2 – Bộ não** | AI lập kế hoạch cảnh từ kịch bản; tìm hình trong kho; vẽ hình thiếu; tự soi hình; đánh dấu điểm neo; vẽ tư thế nhân vật mới. | Claude |
 | **Đ3 – App** | Tạo video Đồ họa (không cần footage, máy nào có phong cách này đều nhận được).<br>Cổng duyệt cảnh, cổng duyệt hình (nút vẽ lại), xem nháp / góp ý.<br>Tải file ghi âm, tải ảnh giày thật. | Claude |
 | **Đ4 – Kho + chạy thật** | Trang Kho hình và Kho nhân vật trên app: xem, gắn nhãn, xóa.<br>Chạy thật 5 video, sửa luật theo góp ý. | Cả hai |

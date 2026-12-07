@@ -46,6 +46,12 @@ export async function chuanBi(db: SupabaseClient, id: string): Promise<void> {
         await db.from('dang_bai_kenh').update({ trang_thai: 'loi', loi: loiChu(e), updated_at: bayGio() }).eq('id', k.id);
       }
     }
+    // Duyệt xong: bài sắp tới giờ (trong cửa sổ hàng chờ) + Buffer còn chỗ → lên lịch luôn, không chờ lượt 2 giờ
+    try {
+      await dayHangCho(db);
+    } catch (e) {
+      console.error('Lên lịch ngay sau duyệt không được (lượt 2 giờ sẽ làm lại):', loiChu(e));
+    }
   } catch (e) {
     // lỗi chung (link Drive, Buffer không nhận video...) → mọi kênh đang chờ vào "Cần đăng tay" kèm lý do
     await db.from('dang_bai').update({ loi: loiChu(e) }).eq('id', id);

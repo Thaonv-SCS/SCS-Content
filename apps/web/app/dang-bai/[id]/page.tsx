@@ -37,7 +37,8 @@ export default async function BaiDang({ params }: { params: Promise<{ id: string
       <p><Link href="/dang-bai">← Đăng bài</Link></p>
       <div className="inline title-row">
         <h1>{b.ten}</h1>
-        <span className="badge">{b.trang_thai === 'soan' ? 'Đang soạn' : b.trang_thai === 'da-duyet' ? 'Đã duyệt' : 'Đã xóa'}</span>
+        <span className="badge">{b.trang_thai === 'soan' ? 'Đang soạn' : b.trang_thai === 'da-duyet' ? 'Đã duyệt' : 'Đã hủy'}</span>
+        {b.trang_thai !== 'huy' && <XoaBaiForm id={b.id} />}
       </div>
       <p className="meta">
         {b.nguon === 'video' && v ? <>Từ Video editor: <Link href={`/video/${v.id}`}>{v.ten}</Link></> : 'Video dựng tay'}
@@ -116,9 +117,6 @@ export default async function BaiDang({ params }: { params: Promise<{ id: string
         }}
       />
 
-      {b.trang_thai !== 'huy' && (
-        <details className="card"><summary className="meta">Không đăng bài này nữa?</summary><XoaBaiForm id={b.id} /></details>
-      )}
     </>
   );
 }

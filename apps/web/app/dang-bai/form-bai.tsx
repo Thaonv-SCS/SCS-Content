@@ -120,7 +120,7 @@ function RutVe({ id }: { id: string }) {
   return (
     <div className="actions">
       <span className="meta">Bài đã duyệt. Muốn sửa caption / giờ / kênh:</span>
-      <button type="submit" formAction={act} name="id" value={id} className="ghost" disabled={dang}
+      <button type="submit" formAction={act} className="ghost" disabled={dang}
         onClick={(e) => { if (!confirm('Rút bài về sửa? Bài nháp / bài đã lên lịch trên Buffer (kênh chưa đăng) sẽ bị gỡ.')) e.preventDefault(); }}>
         ↩ Rút về sửa
       </button>

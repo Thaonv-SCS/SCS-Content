@@ -203,7 +203,7 @@ export default async function VideoChiTiet({ params }: { params: Promise<{ id: s
           {admin ? (
             <>
               {loi?.chi_tiet && <pre className="run-log">{String(loi.chi_tiet).slice(-1500)}</pre>}
-              <AdminChayLai job={id} />
+              <AdminChayLai job={id} doHoa={doHoa} />
               {!!chuyenDuoc.length && <><span className="meta">Hoặc chuyển sang máy khác có footage này:</span><AdminChuyenMay job={id} may={chuyenDuoc} /></>}
             </>
           ) : <p className="meta">Báo admin xem giúp.</p>}
@@ -219,7 +219,7 @@ export default async function VideoChiTiet({ params }: { params: Promise<{ id: s
       {admin && v.trang_thai !== 'loi' && (
         <details className="card"><summary className="meta">Admin: đặt lại bước / chuyển máy</summary>
           <div className="settings wide">
-            <AdminChayLai job={id} />
+            <AdminChayLai job={id} doHoa={doHoa} />
             {chuyenDuoc.length
               ? <><span className="meta">Chuyển sang máy khác có footage này (làm lại từ dàn ý):</span><AdminChuyenMay job={id} may={chuyenDuoc} /></>
               : <span className="meta">Không máy nào khác {v.footage ? `có thư mục footage "${v.footage}"` : `có phong cách "${v.phong_cach}"`} để chuyển.</span>}

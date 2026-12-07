@@ -4,7 +4,7 @@ import { formatDateTime } from '@/lib/format';
 import { supabaseServer } from '@/lib/supabase';
 import { TuLamMoi } from '../video/tu-lam-moi';
 import { congNgay, dauNgayISO, dauTuan, gioPhutVN, KY_HIEU_KENH, ngayVN, TEN_KENH, thuNgayVN, trangThaiKenh } from './chung';
-import { DangTayForm } from './kenh-nut';
+import { DangTayForm, XoaBaiForm } from './kenh-nut';
 
 type Kenh = { id: string; kenh: string; trang_thai: string; gio_dang: string | null; tre: boolean; loi: string | null; link: string | null };
 type Bai = { id: string; ten: string; trang_thai: string; gio_dang: string | null; viec: string; loi: string | null; dang_bai_kenh: Kenh[] };
@@ -119,7 +119,7 @@ export default async function DangBai({ searchParams }: { searchParams: Promise<
               <strong className="lich-gio">{b.gio_dang ? gioPhutVN(b.gio_dang) : ''}</strong>
               <div>
                 <Link href={`/dang-bai/${b.id}`}><strong>{b.ten}</strong></Link>
-                {b.trang_thai === 'soan' && <span className="meta"> · đang soạn (chưa duyệt)</span>}
+                {b.trang_thai === 'soan' && <><span className="meta"> · đang soạn (chưa duyệt) </span><XoaBaiForm id={b.id} gon /></>}
                 {b.loi && <div className="warn">{b.loi}</div>}
                 <div className="inline wrap">
                   {[...b.dang_bai_kenh].sort((x, y) => x.kenh.localeCompare(y.kenh)).map((k) => (
@@ -144,6 +144,7 @@ export default async function DangBai({ searchParams }: { searchParams: Promise<
               <div key={b.id} className="lich-dong">
                 <span className="lich-gio meta">{b.gio_dang ? formatDateTime(b.gio_dang) : 'chưa chọn giờ'}</span>
                 <Link href={`/dang-bai/${b.id}`}>{b.ten}</Link>
+                <XoaBaiForm id={b.id} gon />
               </div>
             ))}
           </div>

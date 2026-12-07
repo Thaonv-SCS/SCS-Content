@@ -33,11 +33,15 @@ export function ThuLaiForm({ kenhId }: { kenhId: string }) {
   );
 }
 
-export function XoaBaiForm({ id }: { id: string }) {
+/** Hủy bài (đang soạn / nháp / đã duyệt chưa đăng): gỡ bài nháp + bài lên lịch trên Buffer, kênh đã đăng thì giữ nguyên. */
+export function XoaBaiForm({ id, gon }: { id: string; gon?: boolean }) {
   return (
     <form action={xoaBaiDang} className="inline">
       <input type="hidden" name="id" value={id} />
-      <Nut className="danger" hoi="Xóa bài đăng này? Bài trên Buffer (kênh chưa đăng) cũng bị gỡ.">Xóa bài đăng</Nut>
+      <Nut className={gon ? 'ghost' : 'danger'}
+        hoi="Hủy bài đăng này? Bài nháp / bài đã lên lịch trên Buffer (kênh chưa đăng) cũng bị gỡ. Kênh đã đăng thì giữ nguyên.">
+        {gon ? '✕ Hủy' : '✕ Hủy bài'}
+      </Nut>
     </form>
   );
 }

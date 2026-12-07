@@ -27,12 +27,15 @@ export async function kiemLinkDrive(link: string): Promise<KiemDrive> {
   const url = linkTaiThang(id);
   let r: Response;
   try {
-    r = await fetch(url, { headers: { Range: 'bytes=0-0' }, redirect: 'follow' });
+    // no-store: Next.js không giữ bản sao phản hồi; quá 15 giây thì báo lỗi thay vì treo nút Duyệt
+    r = await fetch(url, { headers: { Range: 'bytes=0-0' }, redirect: 'follow', cache: 'no-store', signal: AbortSignal.timeout(15_000) });
   } catch (e) {
-    return { ok: false, loi: `Không mở được link Drive: ${(e as Error).message}` };
+    const het = (e as Error).name === 'TimeoutError';
+    return { ok: false, loi: het ? 'Drive không phản hồi sau 15 giây — thử lại sau ít phút.' : `Không mở được link Drive: ${(e as Error).message}` };
   }
   const loai = r.headers.get('content-type') ?? '';
-  await r.body?.cancel().catch(() => {});
+  // KHÔNG chờ đóng luồng: trong Next.js phản hồi có thể bị tách đôi, chờ đóng 1 nhánh sẽ treo mãi (lỗi duyệt bài 2026-12-07)
+  void r.body?.cancel().catch(() => {});
   if (r.status === 404) return { ok: false, loi: 'Drive báo không có file này (link sai hoặc file đã xóa).' };
   if (!r.ok || loai.startsWith('text/html')) {
     return { ok: false, loi: 'Drive không cho tải file: mở chia sẻ "Bất kỳ ai có đường liên kết" cho video này rồi thử lại.' };

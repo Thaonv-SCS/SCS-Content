@@ -2,9 +2,9 @@ name: Dang bai (hang cho Buffer)
 
 # Mỗi 2 giờ: cập nhật bài đã lên lịch, đẩy bài chờ vào Buffer khi còn chỗ; 07:xx giờ VN lấy số liệu sau đăng.
 # Kế hoạch: docs/KE-HOACH-DANG-BAI.md. Cần secret BUFFER_API_KEY (cùng khóa Buffer ở Netlify).
+# KHÔNG dùng "schedule" của GitHub (hay bỏ lượt): Netlify gọi chạy 2 giờ / lần
+# (apps/web/netlify/functions/dang-bai-hen-gio.mts). Bấm "Run workflow" tay vẫn được.
 on:
-  schedule:
-    - cron: '20 */2 * * *'
   workflow_dispatch:
     inputs:
       so_lieu:

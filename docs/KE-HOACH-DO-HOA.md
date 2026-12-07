@@ -1,6 +1,6 @@
 # Kế hoạch: phong cách video "Đồ họa"
 
-**Đã chốt 2026-12-07.** Đ0 xong phần luật (còn khóa Gemini ở máy dựng). Đ1, Đ2 xong code trên bản dev (chưa đẩy lên). Video thử Đ2: `thu-nghiem	hu-TF-tu-y-tuong.mp4` (từ ý tưởng, tốn $1,88 kể cả thử tư thế mới và 1 lần sửa).
+**Đã chốt 2026-12-07.** Đ0 xong phần luật (còn khóa Gemini ở máy dựng). Đ1, Đ2, Đ3 xong code trên bản dev (chưa đẩy lên; Đ3 chờ chạy migration 0031 + thử thật trên app). Video thử Đ2: `thu-nghiem	hu-TF-tu-y-tuong.mp4` (từ ý tưởng, tốn $1,88 kể cả thử tư thế mới và 1 lần sửa).
 
 Bản thử đã duyệt: `D:\SCS Video Studio\Phong cach rieng\Do Hoa\thu-nghiem\thu-FG-hay-AG-lan6.mp4`.
 
@@ -84,8 +84,42 @@ Có 6 khuôn. Khuôn nào cũng chừa góc phải dưới cho nhân vật.
 | **Đ0 – Chuẩn bị** | Dán khóa `GEMINI_API_KEY` vào `.env` **máy dựng** (hiện mới có ở Content APP).<br>Chốt giọng.<br>Viết lại `luat-dung.md` + `thong-so.json` của Đồ họa (hiện đang là bản chép của review-tren-san). | Chủ shop: khóa, giọng<br>Claude: luật |
 | **Đ1 – Máy dựng theo kế hoạch cảnh** ✅ code xong 2026-12-07 (`cong-cu/dung-do-hoa.py`, ví dụ kế hoạch: `Do Hoa/vi-du-ke-hoach-canh.json`) | Biến code thử thành công cụ chung: khuôn bố cục, chữ theo lời, hiệu ứng, nhân vật cử động, âm thanh theo nghĩa, màn kết.<br>Thử: dựng lại video FG/AG từ một file kế hoạch phải ra giống lần 6. | Claude |
 | **Đ2 – Bộ não** ✅ code xong 2026-12-07 (`cong-cu/nao-do-hoa.py`, `kho_do_hoa.py`; kho hình tạm ở `Do Hoa/kho-hinh/`) | AI lập kế hoạch cảnh từ kịch bản; tìm hình trong kho; vẽ hình thiếu; tự soi hình; đánh dấu điểm neo; vẽ tư thế nhân vật mới. | Claude |
-| **Đ3 – App** | Tạo video Đồ họa (không cần footage, máy nào có phong cách này đều nhận được).<br>Cổng duyệt cảnh, cổng duyệt hình (nút vẽ lại), xem nháp / góp ý.<br>Tải file ghi âm, tải ảnh giày thật. | Claude |
+| **Đ3 – App** ✅ code xong 2026-12-07 (migration 0031, màn Tạo video + 3 cổng duyệt, `worker.py` lớp `ViecDoHoa`) | Tạo video Đồ họa (không cần footage, máy nào có phong cách này đều nhận được).<br>Cổng duyệt cảnh, cổng duyệt hình (nút vẽ lại), xem nháp / góp ý.<br>Tải file ghi âm, tải ảnh giày thật. | Claude |
 | **Đ4 – Kho + chạy thật** | Trang Kho hình và Kho nhân vật trên app: xem, gắn nhãn, xóa.<br>Chạy thật 5 video, sửa luật theo góp ý. | Cả hai |
+
+## Thiết kế Đ3 (chủ shop chốt 2026-12-07: dùng Footage, không thư mục → máy nào có Đồ họa, kéo neo + kho lên mạng để Đ4)
+
+### Màn "Tạo video" khi chọn phong cách Đồ họa
+Ô "Thư mục footage" đổi thành **"Thư mục chuẩn bị sẵn trên máy dựng (không bắt buộc)"**. Thư mục đặt chung chỗ với footage:
+
+```
+Footage\2026-12-08_giay-tf\
+   adidas-f50-fg.jpg     ← ảnh giày thật (jpg/png). Đặt TÊN FILE = TÊN SẢN PHẨM để AI biết là giày gì
+   ghi-am.m4a            ← (tùy) file ghi âm: dùng giọng này thay giọng AI (mp3 / m4a / wav)
+   kich-ban.txt          ← (tùy) lời đọc / kịch bản
+```
+
+| Mục trên màn | Lựa chọn |
+|---|---|
+| **Lời đọc** | Lấy từ Dự án video (khi bấm tạo từ dự án) · Dán kịch bản · Gõ ý tưởng cho AI viết · Theo file `kich-ban.txt` trong thư mục · Theo file ghi âm (lời = đúng những gì nói trong file) |
+| **Giọng** | Giọng AI (Huy Le) · File ghi âm (trong thư mục hoặc tải lên) |
+| **Tải lên trực tiếp** (khi không vào được máy dựng) | Ảnh giày thật, file ghi âm. Mỗi file ≤ 50MB. Bấm "Tạo video" → app tải file lên xong mới giao việc cho máy |
+
+- Thư mục và file tải lên **gộp chung** được. Trùng nhau thì ưu tiên: lời gõ trong app > `kich-ban.txt`; ghi âm tải lên > ghi âm trong thư mục.
+- **Giao máy**: chọn thư mục → máy đang chứa thư mục đó. Không chọn → máy nào có phong cách Đồ họa và đang bật.
+
+### Trang video: 3 cổng duyệt
+1. **Kế hoạch cảnh**: hiện lời đọc + từng trang (hình gì, chữ gì, nhân vật, tiếng). Nút **Duyệt** hoặc **Làm lại theo góp ý**.
+2. **Hình mới**: tự bỏ qua nếu không có hình mới.
+   - Lưới ảnh, mỗi ảnh có chấm điểm neo.
+   - Mỗi ảnh có ô góp ý + nút **Vẽ lại** (góp ý điểm neo lệch cũng ghi vào đây, máy đánh dấu lại).
+   - Nút chung **Duyệt hình → dựng**: hình đạt vào kho.
+3. **Bản nháp**: giống Video editor hiện tại: góp ý / chốt / cover / 📣 Tạo bài đăng.
+
+### Phần kỹ thuật
+- Migration 0031: video không cần footage, ghi loại video (footage / đồ họa), các bước duyệt mới. Chủ shop chạy 1 lần.
+- Không cần cài lại phần "cổng" Supabase: file tải lên đi chung đường với cảnh trám.
+- Để Đ4: kéo thả điểm neo, trang Kho hình, kho hình lên mạng.
 
 ## Chi phí ước tính mỗi video 30–45 giây
 

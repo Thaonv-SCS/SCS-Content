@@ -3,13 +3,42 @@
 import { useActionState, useState } from 'react';
 import { BUOC, MO_HINH, UOC_TINH, usd } from '@/lib/video';
 import { taoViec } from '../actions';
-import type { Footage } from '@/lib/video';
+import type { Footage, PhongCach } from '@/lib/video';
+import { TaoDoHoaForm } from './do-hoa';
 
 /** Tạo video từ Dự án video: điền sẵn, máy dựng đọc kịch bản + shotlist. */
 export type TuDuAn = { id: string; ten: string; tieu_de: string; hook: string; phong_cach: string | null; so_doan: number; so_canh: number };
 
 export function TaoViecForm({ footage, phongCach, daDung, tuDuAn }: {
-  footage: Footage[]; phongCach: { ten: string; rieng: boolean }[]; daDung: string[]; tuDuAn?: TuDuAn | null;
+  footage: Footage[]; phongCach: PhongCach[]; daDung: string[]; tuDuAn?: TuDuAn | null;
+}) {
+  const [pc, setPc] = useState((tuDuAn?.phong_cach && phongCach.some((p) => p.ten === tuDuAn.phong_cach) ? tuDuAn.phong_cach : null)
+    ?? phongCach.find((p) => p.loai !== 'do-hoa')?.ten ?? phongCach[0]?.ten ?? 'co-ban');
+  const doHoa = phongCach.find((p) => p.ten === pc)?.loai === 'do-hoa';
+  const chonPc = (
+    <label>
+      <strong>Phong cách</strong>
+      <select value={pc} onChange={(e) => setPc(e.target.value)}>
+        {phongCach.map((p) => (
+          <option key={p.ten} value={p.ten}>
+            {p.ten}{p.loai === 'do-hoa' ? ' — toàn hình minh họa, không cần footage' : ''}{p.rieng ? ' (thử nghiệm, chỉ có trên máy này)' : ''}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+  return (
+    <div className="card settings wide">
+      {chonPc}
+      {doHoa
+        ? <TaoDoHoaForm key={pc} phongCach={pc} footage={footage} tuDuAn={tuDuAn} />
+        : <FootageForm footage={footage} phongCach={pc} daDung={daDung} tuDuAn={tuDuAn} />}
+    </div>
+  );
+}
+
+function FootageForm({ footage, phongCach, daDung, tuDuAn }: {
+  footage: Footage[]; phongCach: string; daDung: string[]; tuDuAn?: TuDuAn | null;
 }) {
   const [loi, action, pending] = useActionState(taoViec, null);
   const [chon, setChon] = useState<Record<string, string>>(Object.fromEntries(BUOC.map((b) => [b.ma, b.macDinh])));
@@ -20,8 +49,9 @@ export function TaoViecForm({ footage, phongCach, daDung, tuDuAn }: {
   const goiYTen = (f: string) => f.replace(/^\d{4}-\d{2}-\d{2}_/, '').replace(/-/g, ' ');
 
   return (
-    <form action={action} className="card settings wide">
+    <form action={action} className="settings wide">
       {tuDuAn && <input type="hidden" name="du_an_id" value={tuDuAn.id} />}
+      <input type="hidden" name="phong_cach" value={phongCach} />
       <label>
         <strong>Thư mục footage trên máy dựng</strong>
         <select name="footage" required defaultValue="" onChange={(e) => {
@@ -41,12 +71,6 @@ export function TaoViecForm({ footage, phongCach, daDung, tuDuAn }: {
       <label>
         <strong>Tên video</strong>
         <input name="ten" required placeholder="vd Tất chống trơn Kelme 160K" defaultValue={tuDuAn?.tieu_de ?? ''} />
-      </label>
-      <label>
-        <strong>Phong cách</strong>
-        <select name="phong_cach" defaultValue={(tuDuAn?.phong_cach && phongCach.some((p) => p.ten === tuDuAn.phong_cach) ? tuDuAn.phong_cach : null) ?? phongCach[0]?.ten ?? 'co-ban'}>
-          {phongCach.map((p) => <option key={p.ten} value={p.ten}>{p.ten}{p.rieng ? ' (thử nghiệm, chỉ có trên máy này)' : ''}</option>)}
-        </select>
       </label>
       <label>
         <strong>Hook gợi ý</strong>

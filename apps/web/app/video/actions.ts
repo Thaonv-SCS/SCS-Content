@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { currentUser, type VideoQuyen } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase';
-import { BUOC, TAO_COVER } from '@/lib/video';
+import { BUOC, NGUON_LOI, TAO_COVER, type NguonLoi } from '@/lib/video';
 
 // Mọi thao tác đều gọi hàm video_* trong database — hàm tự kiểm tra quyền (giao diện chỉ là lớp ngoài).
 
@@ -31,26 +31,86 @@ export async function taoViec(_: string | null, f: FormData): Promise<string | n
     if (model && (model !== b.macDinh || effort !== 'medium')) mo_hinh[b.ma] = { model, effort };
   }
   const supabase = await supabaseServer();
-  // Video từ Dự án video: chụp lại kịch bản + shotlist hiện tại (đọc ở máy chủ, không tin dữ liệu gửi từ trình duyệt)
-  const duAnId = s(f, 'du_an_id');
-  let tuDuAn: Record<string, unknown> = {};
-  if (duAnId) {
-    const lay = (buoc: string) =>
-      supabase.from('du_an_phien_ban').select('noi_dung').eq('du_an_id', duAnId).eq('buoc', buoc).order('tao_luc', { ascending: false }).limit(1).maybeSingle();
-    const [{ data: da }, { data: kb }, { data: sl }] = await Promise.all([
-      supabase.from('du_an').select('ten').eq('id', duAnId).maybeSingle(),
-      lay('kich-ban'),
-      lay('shotlist'),
-    ]);
-    if (!da || !kb) return 'Không đọc được kịch bản của dự án (hoặc tài khoản không có quyền xem dự án).';
-    tuDuAn = { du_an_id: duAnId, kich_ban: { du_an: da.ten, kich_ban: kb.noi_dung, shotlist: sl?.noi_dung ?? null } };
-  }
+  const duAn = await chupDuAn(supabase, s(f, 'du_an_id'));
+  if (typeof duAn === 'string') return duAn;
+  const tuDuAn = duAn;
   const { data, error } = await supabase.from('video_jobs')
     .insert({ ten, footage, phong_cach: s(f, 'phong_cach') || 'co-ban', hook_goi_y: s(f, 'hook') || null, mo_hinh, ...tuDuAn })
     .select('id').single();
   if (error) return /du_an_id|kich_ban/.test(error.message) ? 'Chưa chạy migration 0028 (video từ dự án) trên Supabase.' : error.message;
   revalidatePath('/video');
   redirect(`/video/${data.id}`);
+}
+
+type Sb = Awaited<ReturnType<typeof supabaseServer>>;
+
+/** Video từ Dự án video: chụp lại kịch bản + shotlist hiện tại (đọc ở máy chủ, không tin dữ liệu gửi từ trình duyệt). */
+async function chupDuAn(supabase: Sb, duAnId: string): Promise<Record<string, unknown> | string> {
+  if (!duAnId) return {};
+  const lay = (buoc: string) =>
+    supabase.from('du_an_phien_ban').select('noi_dung').eq('du_an_id', duAnId).eq('buoc', buoc).order('tao_luc', { ascending: false }).limit(1).maybeSingle();
+  const [{ data: da }, { data: kb }, { data: sl }] = await Promise.all([
+    supabase.from('du_an').select('ten').eq('id', duAnId).maybeSingle(),
+    lay('kich-ban'),
+    lay('shotlist'),
+  ]);
+  if (!da || !kb) return 'Không đọc được kịch bản của dự án (hoặc tài khoản không có quyền xem dự án).';
+  return { du_an_id: duAnId, kich_ban: { du_an: da.ten, kich_ban: kb.noi_dung, shotlist: sl?.noi_dung ?? null } };
+}
+
+/** Tạo video phong cách Đồ họa (gọi từ trình duyệt, không chuyển trang): có file cần tải lên thì việc nằm ở
+ *  "chờ tải file lên" — trình duyệt tải xong gọi batDau() mới giao máy. Thư mục chuẩn bị sẵn không bắt buộc. */
+export async function taoVideoDoHoa(f: FormData): Promise<{ loi?: string; id?: string }> {
+  const denied = await can('lam');
+  if (denied) return { loi: denied };
+  const ten = s(f, 'ten');
+  const footage = s(f, 'footage') || null;
+  const loaiLoi = s(f, 'loai_loi') as NguonLoi;
+  const noiDung = s(f, 'noi_dung');
+  const soFile = Number(s(f, 'so_file')) || 0;
+  if (!ten) return { loi: 'Cần tên video.' };
+  if (!(loaiLoi in NGUON_LOI)) return { loi: 'Chọn lời đọc lấy từ đâu.' };
+  if ((loaiLoi === 'kich-ban' || loaiLoi === 'y-tuong') && !noiDung) return { loi: loaiLoi === 'kich-ban' ? 'Dán kịch bản vào ô lời đọc.' : 'Gõ ý tưởng vào ô lời đọc.' };
+  if (loaiLoi === 'file' && !footage && !soFile) return { loi: 'Lời theo file: chọn thư mục chuẩn bị sẵn hoặc tải file ghi âm / kich-ban.txt lên.' };
+  if (loaiLoi === 'du-an' && !s(f, 'du_an_id')) return { loi: 'Video này không tạo từ Dự án video.' };
+  const supabase = await supabaseServer();
+  const duAn = loaiLoi === 'du-an' ? await chupDuAn(supabase, s(f, 'du_an_id')) : {};
+  if (typeof duAn === 'string') return { loi: duAn };
+  const { data, error } = await supabase.from('video_jobs')
+    .insert({ ten, footage, phong_cach: s(f, 'phong_cach'), nguon: { loai_loi: loaiLoi, noi_dung: noiDung },
+              trang_thai: soFile ? 'cho-tai-len' : 'moi', ...duAn })
+    .select('id').single();
+  if (error) return { loi: /nguon|loai|cho-tai-len|null value/.test(error.message) ? `Chưa chạy migration 0031 (video Đồ họa) trên Supabase. (${error.message})` : error.message };
+  revalidatePath('/video');
+  return { id: data.id };
+}
+
+/** Tải file lên xong → giao việc cho máy. */
+export async function batDau(job: string): Promise<string | null> {
+  const denied = await can('lam');
+  if (denied) return denied;
+  return goiRpc('video_bat_dau', { p_job: job }, `/video/${job}`);
+}
+
+export async function batDauForm(_: string | null, f: FormData): Promise<string | null> {
+  return batDau(s(f, 'job'));
+}
+
+/** Cổng duyệt hình (video Đồ họa): hình có góp ý → máy vẽ lại; không góp ý gì → duyệt hết, máy dựng. */
+export async function duyetHinh(_: string | null, f: FormData): Promise<string | null> {
+  const denied = await can('lam');
+  if (denied) return denied;
+  const job = s(f, 'job');
+  const gopY: Record<string, string> = {};
+  for (const [k, v] of f.entries()) {
+    if (k.startsWith('gy_') && String(v).trim()) gopY[k.slice(3)] = String(v).trim();
+  }
+  if (s(f, 'hanh_dong') === 've-lai') {
+    if (!Object.keys(gopY).length) return 'Ghi góp ý vào ô dưới hình cần vẽ lại trước đã.';
+    return goiRpc('video_ve_lai_hinh', { p_job: job, p_gop_y: gopY }, `/video/${job}`);
+  }
+  if (Object.keys(gopY).length) return 'Đang có góp ý cho hình: bấm "Vẽ lại hình có góp ý", hoặc xóa góp ý rồi mới duyệt.';
+  return goiRpc('video_duyet_the', { p_job: job, p_ghi_chu: '' }, `/video/${job}`);
 }
 
 async function goiRpc(fn: string, args: Record<string, unknown>, path: string): Promise<string | null> {

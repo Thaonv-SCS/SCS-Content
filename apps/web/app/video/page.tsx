@@ -9,7 +9,7 @@ export default async function VideoPage() {
   const me = await requireVideo();
   const supabase = await supabaseServer();
   const [{ data: viec }, { data: nguoi }, { data: luaChon }] = await Promise.all([
-    supabase.from('video_jobs').select('id,ten,trang_thai,thong_bao,footage,tao_boi,created_at,updated_at')
+    supabase.from('video_jobs').select('*')
       .order('created_at', { ascending: false }).limit(50),
     supabase.rpc('video_ten_nguoi'),
     supabase.rpc('video_lua_chon'),
@@ -45,7 +45,7 @@ export default async function VideoPage() {
           <div className="feed">
             {ds.filter((v) => canMinh(v.trang_thai)).map((v) => (
               <Link key={v.id} href={`/video/${v.id}`} className="card video-cho">
-                <strong>{v.ten}</strong> <span className="badge warn">{nhanTrangThai(v.trang_thai)}</span>
+                <strong>{v.ten}</strong> <span className="badge warn">{nhanTrangThai(v.trang_thai, v.loai)}</span>
               </Link>
             ))}
           </div>
@@ -63,10 +63,10 @@ export default async function VideoPage() {
               <tr key={v.id}>
                 <td>
                   <Link href={`/video/${v.id}`}>{v.ten}</Link>
-                  <div className="meta">{v.footage}</div>
+                  <div className="meta">{v.footage ?? (v.loai === 'do-hoa' ? 'Đồ họa' : '')}</div>
                 </td>
                 <td>
-                  <span className={v.trang_thai === 'loi' ? 'warn' : v.trang_thai === 'xong' ? 'on' : v.trang_thai === 'huy' ? 'off' : ''}>{nhanTrangThai(v.trang_thai)}</span>
+                  <span className={v.trang_thai === 'loi' ? 'warn' : v.trang_thai === 'xong' ? 'on' : v.trang_thai === 'huy' ? 'off' : ''}>{nhanTrangThai(v.trang_thai, v.loai)}</span>
                   {v.thong_bao && mayDangLam(v.trang_thai) && <div className="meta">{v.thong_bao}</div>}
                 </td>
                 <td>{ten.get(v.tao_boi) ?? '—'}</td>

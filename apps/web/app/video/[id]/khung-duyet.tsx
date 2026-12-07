@@ -1,26 +1,28 @@
 'use client';
 
 import { useActionState } from 'react';
-import { chot, chuyenMay, datTrangThai, duyetDanY, duyetThe, gopY, huyViec, taoCover, xongCanhTram } from '../actions';
+import { batDauForm, chot, chuyenMay, datTrangThai, duyetDanY, duyetHinh, duyetThe, gopY, huyViec, taoCover, xongCanhTram } from '../actions';
 
 function KetQua({ loi, pending }: { loi: string | null; pending: boolean }) {
   if (pending) return <span className="meta">Đang gửi…</span>;
   return loi ? <span className="warn">{loi}</span> : null;
 }
 
-export function DuyetDanY({ job, coCauHoi }: { job: string; coCauHoi: boolean }) {
+export function DuyetDanY({ job, coCauHoi, doHoa }: { job: string; coCauHoi: boolean; doHoa?: boolean }) {
   const [loi, action, pending] = useActionState(duyetDanY, null);
   return (
     <form action={action} className="settings wide">
       <input type="hidden" name="job" value={job} />
       <label>
-        <strong>Ý kiến duyệt{coCauHoi ? ' (trả lời các câu hỏi ở trên)' : ''}</strong>
-        <span className="meta">vd: giữ đoạn 3b, bỏ 4b; cam kết bảo hành đúng; hook đổi thành "…"</span>
+        <strong>{doHoa ? 'Góp ý kế hoạch cảnh' : 'Ý kiến duyệt'}{coCauHoi ? ' (trả lời các câu hỏi ở trên)' : ''}</strong>
+        <span className="meta">{doHoa
+          ? 'vd: trang 3 dùng hình đế giày thay vì cả đôi; câu cuối ngắn lại; nhân vật chỉ tay ở câu "đá mới sướng". Duyệt kèm góp ý nhỏ thì máy sửa rồi làm tiếp.'
+          : 'vd: giữ đoạn 3b, bỏ 4b; cam kết bảo hành đúng; hook đổi thành "…"'}</span>
         <textarea name="ghi_chu" rows={4} />
       </label>
       <div className="actions">
-        <button type="submit" name="hanh_dong" value="duyet" disabled={pending}>✓ Duyệt dàn ý</button>
-        <button type="submit" name="hanh_dong" value="lam-lai" className="ghost" disabled={pending}>↻ Viết lại theo ý kiến</button>
+        <button type="submit" name="hanh_dong" value="duyet" disabled={pending}>{doHoa ? '✓ Duyệt — làm giọng + vẽ hình' : '✓ Duyệt dàn ý'}</button>
+        <button type="submit" name="hanh_dong" value="lam-lai" className="ghost" disabled={pending}>{doHoa ? '↻ Sửa kế hoạch theo góp ý' : '↻ Viết lại theo ý kiến'}</button>
         <KetQua loi={loi} pending={pending} />
       </div>
     </form>
@@ -63,7 +65,7 @@ export function DuyetThe({ job }: { job: string }) {
   );
 }
 
-export function GopYChot({ job }: { job: string }) {
+export function GopYChot({ job, coCover = true }: { job: string; coCover?: boolean }) {
   const [loiGopY, actGopY, dangGopY] = useActionState(gopY, null);
   const [loiChot, actChot, dangChot] = useActionState(chot, null);
   return (
@@ -75,11 +77,11 @@ export function GopYChot({ job }: { job: string }) {
           <span className="meta">Ghi theo giây cho dễ: "giây 40 đổi tiếng khác", "bỏ sticker giây 72", "nhạc to hơn"</span>
           <textarea name="gop_y" rows={3} />
         </label>
-        <label>
+        {coCover && <label>
           <strong>Góp ý cover</strong>
           <span className="meta">Để trống nếu cover ổn. Vd: "chữ thành: KELME V-MACH | NHẸ 257 GRAM", "lấy khung cầm giày giơ cao", "chữ để phía trên". Chỉ góp ý cover thì máy không dựng lại video.</span>
           <textarea name="gop_y_cover" rows={2} />
-        </label>
+        </label>}
         <div className="actions">
           <button type="submit" className="ghost" disabled={dangGopY}>↻ Gửi góp ý cho máy sửa</button>
           <KetQua loi={loiGopY} pending={dangGopY} />
@@ -102,6 +104,50 @@ export function GopYChot({ job }: { job: string }) {
         </div>
       </form>
     </div>
+  );
+}
+
+/** Tải file xong → giao việc cho máy. */
+export function BatDau({ job }: { job: string }) {
+  const [loi, action, pending] = useActionState(batDauForm, null);
+  return (
+    <form action={action} className="inline wrap">
+      <input type="hidden" name="job" value={job} />
+      <button type="submit" disabled={pending}>▶ Bắt đầu — giao cho máy dựng</button>
+      <KetQua loi={loi} pending={pending} />
+    </form>
+  );
+}
+
+/** Cổng 2 video Đồ họa: lưới hình mới, mỗi hình 1 ô góp ý. */
+export function DuyetHinh({ job, hinh }: {
+  job: string;
+  hinh: { ten: string; loai: string; url: string | null; mo_ta?: string; van_de?: string; dat_soi?: boolean; lan_ve?: number }[];
+}) {
+  const [loi, action, pending] = useActionState(duyetHinh, null);
+  return (
+    <form action={action} className="settings wide">
+      <input type="hidden" name="job" value={job} />
+      <div className="luoi-hinh">
+        {hinh.map((h) => (
+          <figure key={h.ten} className="card">
+            {h.url ? <a href={h.url} target="_blank" rel="noreferrer"><img src={h.url} alt={h.mo_ta || h.ten} /></a> : <p className="meta">Không có ảnh xem.</p>}
+            <figcaption>
+              <strong>{h.ten}</strong> <span className="meta">{h.loai === 'tu_the' ? 'tư thế nhân vật' : 'hình'}{h.lan_ve ? ` · vẽ ${h.lan_ve} lần` : ''}</span>
+              {h.mo_ta && <div className="meta">{h.mo_ta}</div>}
+              {h.dat_soi === false && <div className="warn">AI soi thấy chưa đạt: {h.van_de}</div>}
+            </figcaption>
+            <textarea name={`gy_${h.ten}`} rows={2} placeholder="Góp ý vẽ lại (để trống = đạt). vd: mũi giày quay sang phải; điểm đinh 2 lệch trái" />
+          </figure>
+        ))}
+      </div>
+      <div className="actions">
+        <button type="submit" name="hanh_dong" value="duyet" disabled={pending}>✓ Duyệt hình — cho máy dựng</button>
+        <button type="submit" name="hanh_dong" value="ve-lai" className="ghost" disabled={pending}>↻ Vẽ lại hình có góp ý</button>
+        <KetQua loi={loi} pending={pending} />
+      </div>
+      <p className="meta">Hình đạt được cất vào kho hình, video sau dùng lại không tốn tiền vẽ.</p>
+    </form>
   );
 }
 

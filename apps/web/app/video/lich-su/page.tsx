@@ -11,7 +11,7 @@ export default async function LichSuVideoPage({ searchParams }: { searchParams: 
   const { may: locMay } = await searchParams;
   const supabase = await supabaseServer();
   let q = supabase.from('video_jobs')
-    .select('id,ten,footage,worker_id,trang_thai,tao_boi,phut_cong,dung_duoc,created_at,updated_at')
+    .select('*')
     .order('created_at', { ascending: false }).limit(500);
   if (locMay) q = q.eq('worker_id', locMay);
   const [{ data: viec }, { data: may }, { data: nguoi }, { data: chiPhi }] = await Promise.all([
@@ -78,9 +78,9 @@ export default async function LichSuVideoPage({ searchParams }: { searchParams: 
           <tbody>
             {ds.map((v) => (
               <tr key={v.id}>
-                <td><Link href={`/video/${v.id}`}>{v.ten}</Link><div className="meta">{v.footage}</div></td>
+                <td><Link href={`/video/${v.id}`}>{v.ten}</Link><div className="meta">{v.footage ?? (v.loai === 'do-hoa' ? 'Đồ họa' : '')}</div></td>
                 <td>{tenMay.get(v.worker_id) ?? '—'}</td>
-                <td className={v.trang_thai === 'loi' ? 'warn' : v.trang_thai === 'xong' ? 'on' : v.trang_thai === 'huy' ? 'off' : ''}>{nhanTrangThai(v.trang_thai)}</td>
+                <td className={v.trang_thai === 'loi' ? 'warn' : v.trang_thai === 'xong' ? 'on' : v.trang_thai === 'huy' ? 'off' : ''}>{nhanTrangThai(v.trang_thai, v.loai)}</td>
                 <td>{tenNguoi.get(v.tao_boi) ?? '—'}</td>
                 <td className="meta">{formatDateTime(v.created_at)}<br />{formatDateTime(v.updated_at)}</td>
                 <td>{v.dung_duoc ? DUNG_DUOC[v.dung_duoc] : '—'}</td>

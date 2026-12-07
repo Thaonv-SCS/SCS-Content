@@ -4,10 +4,10 @@ import { co, requireVideo } from '@/lib/auth';
 import { TaoTuVideoForm } from '../../dang-bai/kenh-nut';
 import { formatDateTime } from '@/lib/format';
 import { supabaseServer } from '@/lib/supabase';
-import { mayDangLam, nhanTrangThai, TAO_COVER, usd } from '@/lib/video';
+import { mayDangLam, NGUON_LOI, nhanTrangThai, TAO_COVER, usd, type NguonLoi } from '@/lib/video';
 import { Markdown } from '../markdown';
 import { TuLamMoi } from '../tu-lam-moi';
-import { AdminChayLai, AdminChuyenMay, DuyetDanY, DuyetThe, GopYChot, HuyViec, TaoCover, XongCanhTram } from './khung-duyet';
+import { AdminChayLai, AdminChuyenMay, BatDau, DuyetDanY, DuyetHinh, DuyetThe, GopYChot, HuyViec, TaoCover, XongCanhTram } from './khung-duyet';
 import { HuongDanCanhTram } from './huong-dan-canh-tram';
 import { TaiCanhTram } from './tai-canh-tram';
 
@@ -38,6 +38,8 @@ export default async function VideoChiTiet({ params }: { params: Promise<{ id: s
   const lam = me.videoQuyen.includes('lam');
   const duyet = me.videoQuyen.includes('duyet');
   const admin = me.role === 'admin';
+  const doHoa = v.loai === 'do-hoa';
+  const nguon = (v.nguon ?? {}) as { loai_loi?: NguonLoi; noi_dung?: string };
 
   const kho = supabase.storage.from('video-xem');
   const link = async (p?: string) => (p ? (await kho.createSignedUrl(p, 3600)).data?.signedUrl ?? null : null);
@@ -49,8 +51,13 @@ export default async function VideoChiTiet({ params }: { params: Promise<{ id: s
       ? kho.createSignedUrl(nhap.cover, 3600, { download: `cover-${String(v.ten).replace(/[^\p{L}\p{N}]+/gu, '-')}.jpg` })
         .then((r) => r.data?.signedUrl ?? null)
       : Promise.resolve(null),
-    v.trang_thai === 'cho-canh-tram' ? kho.list(`${id}/canh-tram`, { limit: 200 }) : Promise.resolve({ data: [] }),
+    v.trang_thai === 'cho-canh-tram' || v.trang_thai === 'cho-tai-len' ? kho.list(`${id}/canh-tram`, { limit: 200 }) : Promise.resolve({ data: [] }),
   ]);
+  // cổng duyệt hình (Đồ họa): link xem từng hình máy vẽ
+  type HinhMoi = { ten: string; loai: string; anh?: string; mo_ta?: string; van_de?: string; dat_soi?: boolean; lan_ve?: number };
+  const hinhMoi: (HinhMoi & { url: string | null })[] = doHoa && v.trang_thai === 'cho-duyet-the' && the?.hinh
+    ? await Promise.all((the.hinh as HinhMoi[]).map(async (h) => ({ ...h, url: await link(h.anh) })))
+    : [];
   // admin: máy nào làm + chi phí AI của video này
   const [{ data: may }, { data: chiPhi }] = admin
     ? await Promise.all([
@@ -61,10 +68,10 @@ export default async function VideoChiTiet({ params }: { params: Promise<{ id: s
   const tongChiPhi = (chiPhi ?? []).reduce((t, r) => t + Number(r.cost_usd), 0);
   // admin: máy khác đang hoạt động + có footage này (để chuyển máy khi máy đang làm hỏng)
   const { data: mayKhac } = admin
-    ? await supabase.from('video_workers').select('id,ten,footage').eq('trang_thai', 'hoat-dong')
+    ? await supabase.from('video_workers').select('id,ten,footage,phong_cach').eq('trang_thai', 'hoat-dong')
     : { data: null };
-  const chuyenDuoc = ((mayKhac ?? []) as { id: string; ten: string; footage: string[] }[])
-    .filter((m) => m.id !== v.worker_id && m.footage.includes(v.footage)).map(({ id: mid, ten: mten }) => ({ id: mid, ten: mten }));
+  const chuyenDuoc = ((mayKhac ?? []) as { id: string; ten: string; footage: string[]; phong_cach: { ten: string }[] }[])
+    .filter((m) => m.id !== v.worker_id && (v.footage ? m.footage.includes(v.footage) : m.phong_cach.some((p) => p.ten === v.phong_cach))).map(({ id: mid, ten: mten }) => ({ id: mid, ten: mten }));
 
   return (
     <>
@@ -72,17 +79,53 @@ export default async function VideoChiTiet({ params }: { params: Promise<{ id: s
       <p><Link href="/video">← Video editor</Link></p>
       <div className="inline title-row">
         <h1>{v.ten}</h1>
-        <span className={`badge ${v.trang_thai === 'loi' ? 'warn' : ''}`}>{nhanTrangThai(v.trang_thai)}</span>
+        <span className={`badge ${v.trang_thai === 'loi' ? 'warn' : ''}`}>{nhanTrangThai(v.trang_thai, v.loai)}</span>
       </div>
       <p className="meta">
-        {v.footage} · phong cách {v.phong_cach} · tạo bởi {ten.get(v.tao_boi) ?? '—'} lúc {formatDateTime(v.created_at)}
+        {v.footage ?? (doHoa ? 'không dùng thư mục' : '')} · phong cách {v.phong_cach}
+        {doHoa && nguon.loai_loi && <> · lời: {NGUON_LOI[nguon.loai_loi] ?? nguon.loai_loi}</>} · tạo bởi {ten.get(v.tao_boi) ?? '—'} lúc {formatDateTime(v.created_at)}
         {admin && <> · máy <strong>{may?.ten ?? '—'}</strong> · chi phí AI <strong>{usd(tongChiPhi)}</strong></>}
         {v.du_an_id && <> · 🎬 dựng theo kịch bản của <a href={`/du-an/${v.du_an_id}`}>{(v.kich_ban as { du_an?: string } | null)?.du_an ?? 'dự án'}</a></>}
       </p>
       {v.thong_bao && <p className={v.trang_thai === 'loi' ? 'warn' : 'meta'}>{mayDangLam(v.trang_thai) ? '⏳ ' : ''}{v.thong_bao}</p>}
 
       {/* ───── Bước hiện tại ───── */}
-      {v.trang_thai === 'cho-duyet-dan-y' && danY && (
+      {doHoa && nguon.noi_dung && (
+        <details className="card"><summary className="meta">{NGUON_LOI[nguon.loai_loi ?? 'y-tuong']}: nội dung đã nhập</summary>
+          <pre className="run-log" style={{ whiteSpace: 'pre-wrap' }}>{nguon.noi_dung}</pre>
+        </details>
+      )}
+
+      {v.trang_thai === 'cho-tai-len' && (
+        <div className="card settings wide">
+          <h2 className="md-h">Tải file lên</h2>
+          <p className="meta">Video chưa giao cho máy: tải nốt file (ảnh giày thật, ghi âm, kich-ban.txt) rồi bấm Bắt đầu.</p>
+          {lam ? (
+            <>
+              <TaiCanhTram job={id} doHoa daCo={(canhTram.data ?? []).filter((f) => f.id).map((f) => f.name)} />
+              <BatDau job={id} />
+            </>
+          ) : <p className="meta">Chờ người làm tải file.</p>}
+        </div>
+      )}
+
+      {doHoa && v.trang_thai === 'cho-duyet-dan-y' && danY && (
+        <div className="card settings wide">
+          <h2 className="md-h">Kế hoạch cảnh</h2>
+          <Markdown text={danY.dan_y_md ?? ''} />
+          {lam ? <DuyetDanY job={id} coCauHoi={false} doHoa /> : <p className="meta">Chờ người làm duyệt.</p>}
+        </div>
+      )}
+
+      {doHoa && v.trang_thai === 'cho-duyet-the' && the && (
+        <div className="card settings wide">
+          <h2 className="md-h">Hình mới ({hinhMoi.length})</h2>
+          <p className="meta">Chấm hồng trên hình = điểm neo (chỗ máy đặt mũi tên / vòng tròn). Hình nào chưa đạt (vẽ sai, điểm neo lệch) thì ghi góp ý dưới hình đó.</p>
+          {lam ? <DuyetHinh job={id} hinh={hinhMoi} /> : <p className="meta">Chờ người làm duyệt hình.</p>}
+        </div>
+      )}
+
+      {!doHoa && v.trang_thai === 'cho-duyet-dan-y' && danY && (
         <div className="card settings wide">
           <h2 className="md-h">Dàn ý</h2>
           <Markdown text={danY.dan_y_md ?? ''} />
@@ -109,7 +152,7 @@ export default async function VideoChiTiet({ params }: { params: Promise<{ id: s
         </div>
       )}
 
-      {v.trang_thai === 'cho-duyet-the' && the && (
+      {!doHoa && v.trang_thai === 'cho-duyet-the' && the && (
         <div className="card settings wide">
           <h2 className="md-h">Thẻ đồ họa + chỗ đặt cảnh trám</h2>
           {anhThe && <img src={anhThe} alt="Các thẻ đồ họa, có đánh số" className="the-duyet" />}
@@ -123,7 +166,7 @@ export default async function VideoChiTiet({ params }: { params: Promise<{ id: s
           <h2 className="md-h">{v.trang_thai === 'xong' ? 'Bản cuối' : `Bản nháp lần ${nhap.lan ?? 1}`} · {nhap.dai}s</h2>
           <div className="nhap-va-cover">
             {xemNhap ? <video src={xemNhap} controls playsInline className="video-xem" /> : <p className="meta">Bản xem thử đã hết hạn lưu trên mạng.</p>}
-            {anhCover ? (
+            {doHoa ? null : anhCover ? (
               <figure className="cover-xem">
                 <img src={anhCover} alt={`Ảnh cover: ${nhap.cover_chu ?? ''}`} />
                 <figcaption className="meta">
@@ -150,13 +193,13 @@ export default async function VideoChiTiet({ params }: { params: Promise<{ id: s
                 <p className="on">Đã chốt{v.phut_cong != null ? ` · ${v.phut_cong} phút công người` : ''} · {v.dung_duoc === 'co' ? 'dùng được' : v.dung_duoc === 'sua-nhieu' ? 'phải sửa nhiều' : 'không dùng được'}</p>
                 {co(me, 'dang-bai') && <TaoTuVideoForm video={id} />}
               </div>
-            : duyet ? <GopYChot job={id} /> : <p className="meta">Chờ người duyệt xem.</p>}
+            : duyet ? <GopYChot job={id} coCover={!doHoa} /> : <p className="meta">Chờ người duyệt xem.</p>}
         </div>
       )}
 
       {v.trang_thai === 'loi' && (
         <div className="card settings wide">
-          <strong className="warn">Máy gặp lỗi{loi?.buoc ? ` ở bước "${nhanTrangThai(loi.buoc)}"` : ''}</strong>
+          <strong className="warn">Máy gặp lỗi{loi?.buoc ? ` ở bước "${nhanTrangThai(loi.buoc, v.loai)}"` : ''}</strong>
           {admin ? (
             <>
               {loi?.chi_tiet && <pre className="run-log">{String(loi.chi_tiet).slice(-1500)}</pre>}
@@ -179,7 +222,7 @@ export default async function VideoChiTiet({ params }: { params: Promise<{ id: s
             <AdminChayLai job={id} />
             {chuyenDuoc.length
               ? <><span className="meta">Chuyển sang máy khác có footage này (làm lại từ dàn ý):</span><AdminChuyenMay job={id} may={chuyenDuoc} /></>
-              : <span className="meta">Không máy nào khác có thư mục footage "{v.footage}" để chuyển.</span>}
+              : <span className="meta">Không máy nào khác {v.footage ? `có thư mục footage "${v.footage}"` : `có phong cách "${v.phong_cach}"`} để chuyển.</span>}
           </div>
         </details>
       )}

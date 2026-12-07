@@ -166,6 +166,9 @@ a.video-cho { display: flex; gap: 10px; align-items: center; color: var(--text);
 .md-table td, .md-table th { font-size: 13px; padding: 6px 8px; }
 .md-table td:nth-child(3) { min-width: 240px; }
 .the-duyet { width: 100%; max-width: 900px; border-radius: 6px; background: var(--border); }
+.luoi-hinh { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.luoi-hinh figure { margin: 0; display: grid; gap: 6px; padding: 10px; }
+.luoi-hinh img { width: 100%; border-radius: 6px; background: #fff; }
 .video-xem { width: 100%; max-width: 360px; aspect-ratio: 9 / 16; background: #000; border-radius: 8px; }
 .huong-dan { border: 1px solid var(--border, #ddd); border-radius: 8px; padding: 10px 14px; }
 .huong-dan h3 { font-size: 15px; margin: 14px 0 4px; }

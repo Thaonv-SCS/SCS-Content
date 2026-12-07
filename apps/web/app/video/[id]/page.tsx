@@ -166,11 +166,11 @@ export default async function VideoChiTiet({ params }: { params: Promise<{ id: s
           <h2 className="md-h">{v.trang_thai === 'xong' ? 'Bản cuối' : `Bản nháp lần ${nhap.lan ?? 1}`} · {nhap.dai}s</h2>
           <div className="nhap-va-cover">
             {xemNhap ? <video src={xemNhap} controls playsInline className="video-xem" /> : <p className="meta">Bản xem thử đã hết hạn lưu trên mạng.</p>}
-            {doHoa ? null : anhCover ? (
+            {anhCover ? (
               <figure className="cover-xem">
                 <img src={anhCover} alt={`Ảnh cover: ${nhap.cover_chu ?? ''}`} />
                 <figcaption className="meta">
-                  Cover (đã đóng vào 3 khung hình đầu video){taiCover && <> · <a href={taiCover}>⬇ Tải ảnh cover</a></>}
+                  Cover (đã đóng vào vài khung hình đầu video){taiCover && <> · <a href={taiCover}>⬇ Tải ảnh cover</a></>}
                 </figcaption>
                 {v.trang_thai === 'cho-xem-nhap' && duyet && <TaoCover job={id} daCo />}
               </figure>
@@ -193,7 +193,7 @@ export default async function VideoChiTiet({ params }: { params: Promise<{ id: s
                 <p className="on">Đã chốt{v.phut_cong != null ? ` · ${v.phut_cong} phút công người` : ''} · {v.dung_duoc === 'co' ? 'dùng được' : v.dung_duoc === 'sua-nhieu' ? 'phải sửa nhiều' : 'không dùng được'}</p>
                 {co(me, 'dang-bai') && <TaoTuVideoForm video={id} />}
               </div>
-            : duyet ? <GopYChot job={id} coCover={!doHoa} /> : <p className="meta">Chờ người duyệt xem.</p>}
+            : duyet ? <GopYChot job={id} doHoa={doHoa} /> : <p className="meta">Chờ người duyệt xem.</p>}
         </div>
       )}
 

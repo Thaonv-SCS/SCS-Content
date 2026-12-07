@@ -1,6 +1,6 @@
 # Kế hoạch: phong cách video "Đồ họa"
 
-**Đã chốt 2026-12-07.** Đ0 xong phần luật (còn khóa Gemini ở máy dựng). Đ1, Đ2, Đ3 xong code trên bản dev (chưa đẩy lên; Đ3 chờ chạy migration 0031 + thử thật trên app). Video thử Đ2: `thu-nghiem	hu-TF-tu-y-tuong.mp4` (từ ý tưởng, tốn $1,88 kể cả thử tư thế mới và 1 lần sửa).
+**Đã chốt 2026-12-07.** Đ0 xong phần luật (còn khóa Gemini ở máy dựng). Đ1, Đ2, Đ3 xong code trên bản dev (chưa đẩy lên; Đ3 chờ chạy migration 0031 + thử thật trên app). Video thử Đ2: `thu-nghiem\thu-TF-tu-y-tuong.mp4` (từ ý tưởng, tốn $1,88 kể cả thử tư thế mới và 1 lần sửa).
 
 Bản thử đã duyệt: `D:\SCS Video Studio\Phong cach rieng\Do Hoa\thu-nghiem\thu-FG-hay-AG-lan6.mp4`.
 

@@ -51,7 +51,7 @@ export default async function VideoChiTiet({ params }: { params: Promise<{ id: s
       ? kho.createSignedUrl(nhap.cover, 3600, { download: `cover-${String(v.ten).replace(/[^\p{L}\p{N}]+/gu, '-')}.jpg` })
         .then((r) => r.data?.signedUrl ?? null)
       : Promise.resolve(null),
-    v.trang_thai === 'cho-canh-tram' || v.trang_thai === 'cho-tai-len' ? kho.list(`${id}/canh-tram`, { limit: 200 }) : Promise.resolve({ data: [] }),
+    ['cho-canh-tram', 'cho-tai-len', ...(doHoa ? ['cho-duyet-dan-y', 'cho-duyet-the'] : [])].includes(v.trang_thai) ? kho.list(`${id}/canh-tram`, { limit: 200 }) : Promise.resolve({ data: [] }),
   ]);
   // cổng duyệt hình (Đồ họa): link xem từng hình máy vẽ
   type HinhMoi = { ten: string; loai: string; anh?: string; mo_ta?: string; van_de?: string; dat_soi?: boolean; lan_ve?: number };
@@ -113,6 +113,11 @@ export default async function VideoChiTiet({ params }: { params: Promise<{ id: s
         <div className="card settings wide">
           <h2 className="md-h">Kế hoạch cảnh</h2>
           <Markdown text={danY.dan_y_md ?? ''} />
+          {lam && (
+            <details className="card"><summary className="meta">🖌 Tải hình tự vẽ lên (khi không chép được vào thư mục trên máy dựng)</summary>
+              <TaiCanhTram job={id} doHoa daCo={(canhTram.data ?? []).filter((f) => f.id).map((f) => f.name)} />
+            </details>
+          )}
           {lam ? <DuyetDanY job={id} coCauHoi={false} doHoa /> : <p className="meta">Chờ người làm duyệt.</p>}
         </div>
       )}
@@ -121,6 +126,11 @@ export default async function VideoChiTiet({ params }: { params: Promise<{ id: s
         <div className="card settings wide">
           <h2 className="md-h">Hình mới ({hinhMoi.length})</h2>
           <p className="meta">Chấm hồng trên hình = điểm neo (chỗ máy đặt mũi tên / vòng tròn). Hình nào chưa đạt (vẽ sai, điểm neo lệch) thì ghi góp ý dưới hình đó.</p>
+          {lam && (
+            <details className="card"><summary className="meta">🖌 Tải hình tự vẽ lên (khi không chép được vào thư mục trên máy dựng)</summary>
+              <TaiCanhTram job={id} doHoa daCo={(canhTram.data ?? []).filter((f) => f.id).map((f) => f.name)} />
+            </details>
+          )}
           {lam ? <DuyetHinh job={id} hinh={hinhMoi} /> : <p className="meta">Chờ người làm duyệt hình.</p>}
         </div>
       )}

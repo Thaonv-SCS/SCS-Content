@@ -16,10 +16,17 @@ export function DuyetDanY({ job, coCauHoi, doHoa }: { job: string; coCauHoi: boo
       <label>
         <strong>{doHoa ? 'Góp ý kế hoạch cảnh' : 'Ý kiến duyệt'}{coCauHoi ? ' (trả lời các câu hỏi ở trên)' : ''}</strong>
         <span className="meta">{doHoa
-          ? 'vd: trang 3 dùng hình đế giày thay vì cả đôi; câu cuối ngắn lại; nhân vật chỉ tay ở câu "đá mới sướng". Duyệt kèm góp ý nhỏ thì máy sửa rồi làm tiếp.'
+          ? 'vd: trang 3 dùng hình đế giày thay vì cả đôi; câu cuối ngắn lại; nhân vật chỉ tay ở câu "đá mới sướng"; khi đọc "hỗ trợ kiểm soát" thì khoanh tròn vùng vân ở mũi giày trên hình boot_kiem_soat. Góp ý hiệu ứng thì bấm "Sửa kế hoạch" để xem lại trước khi duyệt; góp ý nhỏ thì duyệt kèm góp ý, máy sửa rồi làm tiếp.'
           : 'vd: giữ đoạn 3b, bỏ 4b; cam kết bảo hành đúng; hook đổi thành "…"'}</span>
         <textarea name="ghi_chu" rows={4} />
       </label>
+      {doHoa && (
+        <p className="meta">
+          🖌 <strong>Tự vẽ để đỡ tiền AI:</strong> hình mới (🆕) nào mày tự vẽ thì lưu file <strong>tên = tên hình</strong> (vd <code>boot_nhe.png</code>,
+          bản sáng <code>boot_nhe_sang.png</code>), nền trắng / trong suốt, không có chữ — bỏ vào thư mục chuẩn bị sẵn hoặc tải lên ở trên
+          <strong> trước khi bấm Duyệt</strong>. Máy dùng thẳng file đó; hình không có file thì máy tự vẽ.
+        </p>
+      )}
       <div className="actions">
         <button type="submit" name="hanh_dong" value="duyet" disabled={pending}>{doHoa ? '✓ Duyệt — làm giọng + vẽ hình' : '✓ Duyệt dàn ý'}</button>
         <button type="submit" name="hanh_dong" value="lam-lai" className="ghost" disabled={pending}>{doHoa ? '↻ Sửa kế hoạch theo góp ý' : '↻ Viết lại theo ý kiến'}</button>
@@ -142,7 +149,7 @@ export function DuyetHinh({ job, hinh }: {
               {h.mo_ta && <div className="meta">{h.mo_ta}</div>}
               {h.dat_soi === false && <div className="warn">AI soi thấy chưa đạt: {h.van_de}</div>}
             </figcaption>
-            <textarea name={`gy_${h.ten}`} rows={2} placeholder="Góp ý vẽ lại (để trống = đạt). vd: mũi giày quay sang phải; điểm đinh 2 lệch trái" />
+            <textarea name={`gy_${h.ten}`} rows={2} placeholder='Để trống = đạt. vd: "mũi giày quay sang phải" · "vẽ theo file boot_nhe.png" (AI vẽ lại theo ảnh) · "dùng file boot_nhe.png" (thay bằng file, không vẽ) · "điểm neo vung_kiem_soat: dời lên mũi giày" (chỉ đánh dấu lại)' />
           </figure>
         ))}
       </div>
@@ -151,7 +158,10 @@ export function DuyetHinh({ job, hinh }: {
         <button type="submit" name="hanh_dong" value="ve-lai" className="ghost" disabled={pending}>↻ Vẽ lại hình có góp ý</button>
         <KetQua loi={loi} pending={pending} />
       </div>
-      <p className="meta">Hình đạt được cất vào kho hình, video sau dùng lại không tốn tiền vẽ.</p>
+      <p className="meta">
+        Hình đạt được cất vào kho hình, video sau dùng lại không tốn tiền vẽ. Chấm hồng trên hình = điểm neo (chỗ máy khoanh tròn / chỉ mũi tên).
+        &quot;Dùng file …&quot; và &quot;điểm neo …&quot; không tốn tiền vẽ; file mới chép vào thư mục / tải lên vẫn dùng được.
+      </p>
     </form>
   );
 }

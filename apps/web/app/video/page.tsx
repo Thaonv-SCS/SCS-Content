@@ -28,6 +28,7 @@ export default async function VideoPage() {
       <div className="inline title-row">
         <h1>Video editor</h1>
         {me.videoQuyen.includes('lam') && <Link href="/video/moi" className="button">+ Tạo video</Link>}
+        <Link href="/video/kho-do-hoa" className="button ghost-button">🖼 Kho Đồ họa</Link>
         {me.role === 'admin' && (
           <>
             <Link href="/video/lich-su" className="button ghost-button">Lịch sử tất cả máy</Link>

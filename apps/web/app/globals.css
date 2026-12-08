@@ -296,3 +296,16 @@ body:has(.thanh-tai) { cursor: progress; }
 .lich-dong:last-child { border-bottom: 0; }
 .lich-gio { min-width: 56px; }
 @media (max-width: 800px) { .lich-tuan { grid-template-columns: 1fr; } .lich-ngay { min-height: 0; } }
+
+/* Kho Đồ họa + kéo chấm neo (Đ4) */
+.neo-khung { position: relative; line-height: 0; }
+.neo-khung img { width: 100%; display: block; border-radius: 6px; background: #fff; }
+.neo-khung.keo { touch-action: none; user-select: none; cursor: crosshair; }
+.neo-cham { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: #ff0050;
+  border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.35); cursor: grab; line-height: normal; }
+.neo-cham.tinh { width: 12px; height: 12px; margin: -6px 0 0 -6px; cursor: default; pointer-events: none; }
+.neo-cham.dang-keo { cursor: grabbing; transform: scale(1.3); }
+.neo-cham em { position: absolute; left: 20px; top: -6px; font-style: normal; font-size: 12px; font-weight: 600; white-space: nowrap;
+  color: #ff0050; text-shadow: 0 0 3px #fff, 0 0 3px #fff; pointer-events: none; }
+.nv-bien-the { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 6px; }
+.nv-bien-the img { width: 100%; border-radius: 4px; background: #fff; }

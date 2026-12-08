@@ -1,0 +1,77 @@
+import Link from 'next/link';
+import { requireVideo } from '@/lib/auth';
+import { docKho, LoiKho } from '@/lib/kho-do-hoa';
+import { TheHinh, TheTuThe } from './the-kho';
+
+/** Kho Đồ họa (Đ4): hình minh họa + nhân vật dùng chung mọi máy dựng (nằm trên GitHub, nhánh kho-do-hoa). */
+export default async function KhoDoHoa({ searchParams }: { searchParams: Promise<{ tab?: string; nhan?: string; q?: string }> }) {
+  const me = await requireVideo();
+  const sp = await searchParams;
+  const tab = sp.tab === 'nhan-vat' ? 'nhan-vat' : 'hinh';
+  const sua = me.role === 'admin' || me.videoQuyen.includes('lam');
+
+  let kho: Awaited<ReturnType<typeof docKho>> | null = null;
+  let loi: string | null = null;
+  try {
+    kho = await docKho();
+  } catch (e) {
+    loi = e instanceof LoiKho ? e.message : `Lỗi đọc kho: ${(e as Error).message}`;
+  }
+
+  const q = (sp.q ?? '').trim().toLowerCase();
+  const tatCaNhan = [...new Set((kho?.hinh ?? []).flatMap((h) => h.nhan))].sort((a, b) => a.localeCompare(b, 'vi'));
+  const hinh = (kho?.hinh ?? []).filter((h) => (!sp.nhan || h.nhan.includes(sp.nhan))
+    && (!q || `${h.ten} ${h.mo_ta} ${h.nhan.join(' ')} ${h.san_pham}`.toLowerCase().includes(q)));
+  const link = (o: Record<string, string | undefined>) => {
+    const u = new URLSearchParams(Object.entries({ tab, nhan: sp.nhan, q: sp.q, ...o }).filter(([, v]) => v) as [string, string][]);
+    return `/video/kho-do-hoa?${u}`;
+  };
+
+  return (
+    <>
+      <p><Link href="/video">← Video editor</Link></p>
+      <h1>Kho Đồ họa</h1>
+      <p className="meta">
+        Hình minh họa + nhân vật dùng chung cho video phong cách Đồ họa. Hình được duyệt ở bước duyệt hình tự vào kho; video sau
+        dùng lại không tốn tiền vẽ. Sửa / xóa ở đây thì máy dựng nhận trong khoảng 10 phút.
+      </p>
+      <div className="inline wrap">
+        <Link href={link({ tab: 'hinh' })} className={`chip ${tab === 'hinh' ? 'active' : ''}`}>Hình ({kho?.hinh.length ?? '…'})</Link>
+        <Link href={link({ tab: 'nhan-vat' })} className={`chip ${tab === 'nhan-vat' ? 'active' : ''}`}>Nhân vật ({kho?.tuThe.length ?? '…'} tư thế)</Link>
+      </div>
+      {loi && <p className="warn">⚠ {loi}</p>}
+
+      {kho && tab === 'hinh' && (
+        <>
+          <form className="inline wrap" action="/video/kho-do-hoa">
+            <input type="hidden" name="tab" value="hinh" />
+            {sp.nhan && <input type="hidden" name="nhan" value={sp.nhan} />}
+            <input name="q" defaultValue={sp.q ?? ''} placeholder="Tìm tên, mô tả, nhãn…" style={{ marginTop: 0, minWidth: 240 }} />
+            <button type="submit" className="ghost">Tìm</button>
+          </form>
+          <div className="inline wrap">
+            <Link href={link({ nhan: undefined })} className={`chip ${!sp.nhan ? 'active' : ''}`}>Tất cả nhãn</Link>
+            {tatCaNhan.map((n) => <Link key={n} href={link({ nhan: n })} className={`chip ${sp.nhan === n ? 'active' : ''}`}>{n}</Link>)}
+          </div>
+          {!hinh.length && <p className="muted">Không có hình nào khớp.</p>}
+          <div className="luoi-hinh">
+            {hinh.map((h) => <TheHinh key={h.ten} h={h} sua={sua} />)}
+          </div>
+          <p className="meta">Chấm hồng = điểm neo (chỗ máy khoanh tròn / chỉ mũi tên). Bấm ảnh để xem bản gốc.</p>
+        </>
+      )}
+
+      {kho && tab === 'nhan-vat' && (
+        <>
+          <div className="luoi-hinh">
+            {kho.tuThe.map((t) => <TheTuThe key={t.ten} t={t} sua={sua} />)}
+          </div>
+          <p className="meta">
+            Ảnh đầu = tư thế chính, các ảnh sau = biểu cảm (miệng mở, nhắm mắt…) máy dùng để nhân vật nói / chớp mắt.
+            4 tư thế gốc (chỉ tay, dang tay, like, đau) không xóa được; tư thế máy vẽ thêm khi làm video thì xóa được.
+          </p>
+        </>
+      )}
+    </>
+  );
+}

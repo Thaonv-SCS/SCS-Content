@@ -102,15 +102,21 @@ export async function duyetHinh(_: string | null, f: FormData): Promise<string |
   if (denied) return denied;
   const job = s(f, 'job');
   const gopY: Record<string, string> = {};
+  // chấm neo kéo tay: {hình: {điểm: [x, y]}} — máy ghi thẳng, không gọi AI
+  const neo: Record<string, Record<string, [number, number]>> = {};
   for (const [k, v] of f.entries()) {
     if (k.startsWith('gy_') && String(v).trim()) gopY[k.slice(3)] = String(v).trim();
+    if (k.startsWith('neo_')) {
+      try { neo[k.slice(4)] = JSON.parse(String(v)); } catch { /* bỏ qua ô hỏng */ }
+    }
   }
+  const coNeo = Object.keys(neo).length > 0;
   if (s(f, 'hanh_dong') === 've-lai') {
-    if (!Object.keys(gopY).length) return 'Ghi góp ý vào ô dưới hình cần vẽ lại trước đã.';
-    return goiRpc('video_ve_lai_hinh', { p_job: job, p_gop_y: gopY }, `/video/${job}`);
+    if (!Object.keys(gopY).length && !coNeo) return 'Ghi góp ý vào ô dưới hình cần vẽ lại (hoặc kéo chấm neo) trước đã.';
+    return goiRpc('video_ve_lai_hinh', { p_job: job, p_gop_y: coNeo ? { ...gopY, _neo: neo } : gopY }, `/video/${job}`);
   }
   if (Object.keys(gopY).length) return 'Đang có góp ý cho hình: bấm "Vẽ lại hình có góp ý", hoặc xóa góp ý rồi mới duyệt.';
-  return goiRpc('video_duyet_the', { p_job: job, p_ghi_chu: '' }, `/video/${job}`);
+  return goiRpc('video_duyet_the', { p_job: job, p_ghi_chu: coNeo ? JSON.stringify({ neo }) : '' }, `/video/${job}`);
 }
 
 async function goiRpc(fn: string, args: Record<string, unknown>, path: string): Promise<string | null> {

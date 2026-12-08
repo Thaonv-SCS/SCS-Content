@@ -1,6 +1,6 @@
 'use client';
 
-import { useActionState } from 'react';
+import { useActionState, useState } from 'react';
 import { batDauForm, chot, chuyenMay, datTrangThai, duyetDanY, duyetHinh, duyetThe, gopY, huyViec, taoCover, xongCanhTram } from '../actions';
 
 function KetQua({ loi, pending }: { loi: string | null; pending: boolean }) {
@@ -132,9 +132,49 @@ export function BatDau({ job }: { job: string }) {
 }
 
 /** Cổng 2 video Đồ họa: lưới hình mới, mỗi hình 1 ô góp ý. */
+type Neo = Record<string, [number, number]>;
+
+/** Ảnh hình + chấm neo kéo được (chuột / ngón tay). Đổi chỗ chấm → ô ẩn neo_<tên> mang tọa độ mới (tỉ lệ 0..1) lên máy. */
+function KeoNeo({ ten, url, neo, moTa }: { ten: string; url: string; neo: Neo; moTa?: Record<string, string> }) {
+  const [diem, setDiem] = useState<Neo>(neo);
+  const [dang, setDang] = useState<string | null>(null);
+  const doi = Object.keys(diem).some((k) => diem[k]![0] !== neo[k]?.[0] || diem[k]![1] !== neo[k]?.[1]);
+  const keo = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dang) return;
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = Math.round(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * 1000) / 1000;
+    const y = Math.round(Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)) * 1000) / 1000;
+    setDiem((d) => ({ ...d, [dang]: [x, y] }));
+  };
+  return (
+    <>
+      <div className="neo-khung keo" onPointerMove={keo} onPointerUp={() => setDang(null)} onPointerLeave={() => setDang(null)}>
+        <img src={url} alt={ten} draggable={false} />
+        {Object.entries(diem).map(([k, [x, y]]) => (
+          <span key={k} className={`neo-cham ${dang === k ? 'dang-keo' : ''}`} style={{ left: `${x * 100}%`, top: `${y * 100}%` }}
+            title={moTa?.[k] ? `${k}: ${moTa[k]}` : k}
+            onPointerDown={(e) => { e.preventDefault(); (e.currentTarget.parentElement as HTMLElement).setPointerCapture?.(e.pointerId); setDang(k); }}>
+            <em>{k}</em>
+          </span>
+        ))}
+      </div>
+      {doi && <input type="hidden" name={`neo_${ten}`} value={JSON.stringify(diem)} />}
+      {doi && (
+        <span className="meta on">
+          Đã dời chấm neo — bấm Duyệt (hoặc Vẽ lại) để máy ghi.{' '}
+          <button type="button" className="ghost" onClick={() => setDiem(neo)}>↺ Trả về chỗ cũ</button>
+        </span>
+      )}
+    </>
+  );
+}
+
 export function DuyetHinh({ job, hinh }: {
   job: string;
-  hinh: { ten: string; loai: string; url: string | null; mo_ta?: string; van_de?: string; dat_soi?: boolean; lan_ve?: number }[];
+  hinh: {
+    ten: string; loai: string; url: string | null; mo_ta?: string; van_de?: string; dat_soi?: boolean; lan_ve?: number;
+    url_sach?: string | null; neo?: Neo; neo_mo_ta?: Record<string, string>;
+  }[];
 }) {
   const [loi, action, pending] = useActionState(duyetHinh, null);
   return (
@@ -143,7 +183,9 @@ export function DuyetHinh({ job, hinh }: {
       <div className="luoi-hinh">
         {hinh.map((h) => (
           <figure key={h.ten} className="card">
-            {h.url ? <a href={h.url} target="_blank" rel="noreferrer"><img src={h.url} alt={h.mo_ta || h.ten} /></a> : <p className="meta">Không có ảnh xem.</p>}
+            {h.url_sach && h.neo && Object.keys(h.neo).length
+              ? <KeoNeo ten={h.ten} url={h.url_sach} neo={h.neo} moTa={h.neo_mo_ta} />
+              : h.url ? <a href={h.url} target="_blank" rel="noreferrer"><img src={h.url} alt={h.mo_ta || h.ten} /></a> : <p className="meta">Không có ảnh xem.</p>}
             <figcaption>
               <strong>{h.ten}</strong> <span className="meta">{h.loai === 'tu_the' ? 'tư thế nhân vật' : 'hình'}{h.lan_ve ? ` · vẽ ${h.lan_ve} lần` : ''}</span>
               {h.mo_ta && <div className="meta">{h.mo_ta}</div>}

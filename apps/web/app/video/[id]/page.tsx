@@ -54,9 +54,12 @@ export default async function VideoChiTiet({ params }: { params: Promise<{ id: s
     ['cho-canh-tram', 'cho-tai-len', ...(doHoa ? ['cho-duyet-dan-y', 'cho-duyet-the'] : [])].includes(v.trang_thai) ? kho.list(`${id}/canh-tram`, { limit: 200 }) : Promise.resolve({ data: [] }),
   ]);
   // cổng duyệt hình (Đồ họa): link xem từng hình máy vẽ
-  type HinhMoi = { ten: string; loai: string; anh?: string; mo_ta?: string; van_de?: string; dat_soi?: boolean; lan_ve?: number };
-  const hinhMoi: (HinhMoi & { url: string | null })[] = doHoa && v.trang_thai === 'cho-duyet-the' && the?.hinh
-    ? await Promise.all((the.hinh as HinhMoi[]).map(async (h) => ({ ...h, url: await link(h.anh) })))
+  type HinhMoi = {
+    ten: string; loai: string; anh?: string; mo_ta?: string; van_de?: string; dat_soi?: boolean; lan_ve?: number;
+    anh_sach?: string; neo?: Record<string, [number, number]>; neo_mo_ta?: Record<string, string>;
+  };
+  const hinhMoi: (HinhMoi & { url: string | null; url_sach: string | null })[] = doHoa && v.trang_thai === 'cho-duyet-the' && the?.hinh
+    ? await Promise.all((the.hinh as HinhMoi[]).map(async (h) => ({ ...h, url: await link(h.anh), url_sach: h.anh_sach ? await link(h.anh_sach) : null })))
     : [];
   // admin: máy nào làm + chi phí AI của video này
   const [{ data: may }, { data: chiPhi }] = admin
@@ -125,7 +128,7 @@ export default async function VideoChiTiet({ params }: { params: Promise<{ id: s
       {doHoa && v.trang_thai === 'cho-duyet-the' && the && (
         <div className="card settings wide">
           <h2 className="md-h">Hình mới ({hinhMoi.length})</h2>
-          <p className="meta">Chấm hồng trên hình = điểm neo (chỗ máy đặt mũi tên / vòng tròn). Hình nào chưa đạt (vẽ sai, điểm neo lệch) thì ghi góp ý dưới hình đó.</p>
+          <p className="meta">Chấm hồng trên hình = điểm neo (chỗ máy đặt mũi tên / vòng tròn) — <strong>kéo chấm bằng chuột</strong> tới đúng chỗ (không tốn tiền). Hình vẽ sai thì ghi góp ý dưới hình đó.</p>
           {lam && (
             <details className="card"><summary className="meta">🖌 Tải hình tự vẽ lên (khi không chép được vào thư mục trên máy dựng)</summary>
               <TaiCanhTram job={id} doHoa daCo={(canhTram.data ?? []).filter((f) => f.id).map((f) => f.name)} />

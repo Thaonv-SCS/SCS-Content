@@ -159,6 +159,16 @@ export async function taoBai(o: {
   return kq.post;
 }
 
+/** Đổi giờ đăng của bài đã lên lịch trên Buffer (giữ nguyên video, caption). */
+export async function doiGioBai(id: string, gio: Date): Promise<{ id: string; status: string; dueAt: string }> {
+  const d: any = await goi(`mutation($input: EditPostInput!) { editPost(input: $input) { ${KQ_BAI} } }`, {
+    input: { id, dueAt: gio.toISOString(), mode: 'customScheduled', schedulingType: 'automatic' },
+  });
+  const kq = d.editPost;
+  if (kq.__typename !== 'PostActionSuccess') throw new LoiBuffer(kq.message || `Buffer từ chối đổi giờ (${kq.__typename})`);
+  return kq.post;
+}
+
 export async function xoaBai(id: string): Promise<void> {
   const d: any = await goi(`mutation($id: PostId!) { deletePost(input: { id: $id }) { __typename ... on MutationError { message } } }`, { id });
   const kq = d.deletePost;

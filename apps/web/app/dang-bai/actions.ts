@@ -3,7 +3,7 @@
 import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { chuanBi, KENH, kiemLinkDrive, maThuMuc, rutVe, timVideoThuMuc, vietCaption, type VideoTrongThuMuc } from '@app/dang-bai';
+import { chuanBi, doiGio, KENH, kiemLinkDrive, maThuMuc, rutVe, timVideoThuMuc, vietCaption, type VideoTrongThuMuc } from '@app/dang-bai';
 import { userClient } from '@app/du-an';
 import { kiemQuyen } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase';
@@ -70,6 +70,16 @@ async function daDangKenhNao(supabase: Awaited<ReturnType<typeof supabaseServer>
   return !!count;
 }
 
+/** Giờ đăng phải sau bây giờ ít nhất 30 phút (chủ shop chốt 2026-12-08). Trả lời nhắc, hoặc null nếu ổn / chưa chọn giờ. */
+const SOM_NHAT_PHUT = 30;
+function kiemGio(iso: string | null): string | null {
+  if (!iso) return null;
+  if (new Date(iso).getTime() < Date.now() + SOM_NHAT_PHUT * 60_000) {
+    return `Giờ đăng phải sau bây giờ ít nhất ${SOM_NHAT_PHUT} phút — chọn lại giờ.`;
+  }
+  return null;
+}
+
 // ───────────── Tạo ─────────────
 
 /** Video dựng tay: dán link Drive + tên + sản phẩm. */
@@ -78,6 +88,8 @@ export async function taoBaiTay(_: string | null, f: FormData): Promise<string |
   if (denied) return denied;
   const d = docForm(f);
   if (!d.ten) return 'Đặt tên cho bài đăng (vd tên video).';
+  const loiGio = kiemGio(d.gio_dang);
+  if (loiGio) return loiGio;
   const gl = await giaiLinkThuMuc(d.link_drive);
   if (gl.loi) return gl.loi;
   d.link_drive = gl.link;
@@ -111,6 +123,8 @@ export async function luuBai(_: string | null, f: FormData): Promise<string | nu
   const id = s(f, 'id');
   const d = docForm(f);
   if (!d.ten) return 'Bài đăng cần tên.';
+  const loiGio = kiemGio(d.gio_dang);
+  if (loiGio) return loiGio;
   const gl = await giaiLinkThuMuc(d.link_drive);
   if (gl.loi) return gl.loi;
   d.link_drive = gl.link;
@@ -134,6 +148,8 @@ async function duyet(id: string): Promise<string | null> {
   if (!b) return 'Không thấy bài.';
   const thieu = [!b.link_drive && 'link Drive', !b.caption?.trim() && 'caption', !b.kenh?.length && 'kênh đăng', !b.gio_dang && 'giờ đăng'].filter(Boolean);
   if (thieu.length) return `Còn thiếu: ${thieu.join(', ')}.`;
+  const loiGio = kiemGio(b.gio_dang);
+  if (loiGio) return loiGio;
   if (!b.buffer_asset_id) {
     const kd = await kiemLinkDrive(b.link_drive);
     if (!kd.ok) return kd.loi ?? 'Link Drive không dùng được.';
@@ -178,6 +194,30 @@ export async function rutVeSua(_: string | null, f: FormData): Promise<string | 
   await supabase.from('dang_bai').update({ trang_thai: 'soan', loi: null }).eq('id', id);
   revalidatePath('/dang-bai', 'layout');
   return '✓ Đã rút về — sửa xong bấm Duyệt lại.';
+}
+
+/** Bài đã duyệt (chưa đăng kênh nào): đổi giờ đăng, không cần rút về. */
+export async function doiGioDang(_: string | null, f: FormData): Promise<string | null> {
+  const denied = await kiemQuyen('dang-bai');
+  if (denied) return denied;
+  const id = s(f, 'id');
+  const gio = gioVN(s(f, 'gio_moi'));
+  if (!gio) return 'Chọn giờ đăng mới.';
+  const loiGio = kiemGio(gio);
+  if (loiGio) return loiGio;
+  const supabase = await supabaseServer();
+  if (await daDangKenhNao(supabase, id)) return 'Bài đã đăng — không đổi giờ được nữa.';
+  const { data: b } = await supabase.from('dang_bai').select('trang_thai, viec').eq('id', id).single();
+  if (b?.trang_thai !== 'da-duyet') return 'Chỉ đổi giờ được bài đã duyệt (bài đang soạn thì sửa thẳng ở ô giờ đăng).';
+  if (b.viec === 'dang-chay') return 'App đang tải video lên Buffer — chờ xong rồi đổi giờ.';
+  let loi: string[];
+  try {
+    loi = await doiGio(supabase, id, new Date(gio));
+  } catch (e) {
+    return `Lỗi: ${(e as Error).message}`;
+  }
+  revalidatePath('/dang-bai', 'layout');
+  return loi.length ? `Đổi giờ chưa trọn: ${loi.join('; ')}` : '✓ Đã đổi giờ đăng.';
 }
 
 export async function xoaBaiDang(f: FormData): Promise<void> {

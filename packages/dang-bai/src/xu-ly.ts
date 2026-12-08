@@ -77,6 +77,41 @@ export async function rutVe(db: SupabaseClient, id: string): Promise<string[]> {
   return loi;
 }
 
+/** Đổi giờ đăng bài đã duyệt (kênh chưa đăng). Kênh đã lên lịch: giờ mới trong cửa sổ hàng chờ → sửa giờ trên Buffer;
+ *  xa hơn → đổi về bài nháp (trả chỗ lên lịch cho bài gần), tới gần giờ hàng chờ tự lên lịch lại. Trả danh sách lỗi. */
+export async function doiGio(db: SupabaseClient, id: string, gioMoi: Date): Promise<string[]> {
+  const { data: bai, error } = await db.from('dang_bai').select('*, dang_bai_kenh(*)').eq('id', id).single();
+  if (error || !bai) throw new Error(error?.message ?? 'Không thấy bài đăng');
+  const loi: string[] = [];
+  const xa = gioMoi.getTime() > Date.now() + CUA_SO_MS;
+  let kenhBuffer: Awaited<ReturnType<typeof B.cacKenh>> | null = null;
+  for (const k of bai.dang_bai_kenh as any[]) {
+    if (['da-dang', 'dang-tay', 'huy'].includes(k.trang_thai)) continue;
+    try {
+      if (k.trang_thai === 'len-lich' && k.buffer_post_id) {
+        if (!xa) {
+          await B.doiGioBai(k.buffer_post_id, gioMoi);
+        } else {
+          kenhBuffer ??= await B.cacKenh();
+          const kb = kenhBuffer[k.kenh as B.Kenh];
+          if (!kb) throw new Error(`Buffer chưa kết nối kênh ${k.kenh}.`);
+          const p = await B.taoBai({ kenhId: kb.id, kenh: k.kenh, text: bai.caption, assetId: bai.buffer_asset_id, gio: gioMoi,
+            daiGiay: bai.dai_giay, nhap: true, tieuDe: B.tieuDeVideo(bai.caption, bai.ten) });
+          await B.xoaBai(k.buffer_post_id);
+          await db.from('dang_bai_kenh').update({ trang_thai: 'nhap-buffer', buffer_post_id: p.id }).eq('id', k.id);
+        }
+      }
+      await db.from('dang_bai_kenh').update({ gio_dang: gioMoi.toISOString(), tre: false, updated_at: bayGio() }).eq('id', k.id);
+    } catch (e) {
+      loi.push(`${k.kenh}: ${loiChu(e)}`);
+    }
+  }
+  await db.from('dang_bai').update({ gio_dang: gioMoi.toISOString(), updated_at: bayGio() }).eq('id', id);
+  // giờ mới gần → kênh đang là nháp lên lịch luôn nếu Buffer còn chỗ
+  if (!xa) await dayHangCho(db).catch((e) => loi.push(`lên lịch: ${loiChu(e)}`));
+  return loi;
+}
+
 /** Đọc lại bài đã lên lịch trên Buffer: đăng xong → lưu link; lỗi → "Cần đăng tay" kèm lý do. */
 export async function capNhat(db: SupabaseClient, ghi: (s: string) => void = () => {}): Promise<void> {
   const { data: ks } = await db.from('dang_bai_kenh').select('id, kenh, buffer_post_id, trang_thai').in('trang_thai', ['len-lich', 'nhap-buffer']);

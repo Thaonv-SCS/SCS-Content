@@ -1,8 +1,8 @@
 'use client';
 
-import { useActionState, useState, useTransition } from 'react';
+import { useActionState, useEffect, useState, useTransition } from 'react';
 import { KENH_GIAO_DIEN } from './chung';
-import { luuBai, rutVeSua, taoBaiTay, timVideoDrive, vietCaptionAI } from './actions';
+import { doiGioDang, luuBai, rutVeSua, taoBaiTay, timVideoDrive, vietCaptionAI } from './actions';
 
 /** ISO → giá trị ô chọn ngày giờ theo giờ Việt Nam ("2026-12-08T19:30"). */
 export function gioOChon(iso: string | null | undefined): string {
@@ -31,6 +31,18 @@ export interface BaiForm {
   dang_chay: boolean;
   /** có kênh đã đăng → không rút về / hủy được nữa */
   da_dang?: boolean;
+}
+
+/** Giờ sớm nhất được chọn: bây giờ + 30 phút (tính ở trình duyệt sau khi tải trang). */
+function useGioSomNhat(): string | undefined {
+  const [min, setMin] = useState<string>();
+  useEffect(() => {
+    const capNhat = () => setMin(gioOChon(new Date(Date.now() + 30 * 60_000).toISOString()));
+    capNhat();
+    const t = setInterval(capNhat, 60_000);
+    return () => clearInterval(t);
+  }, []);
+  return min;
 }
 
 const laThuMuc = (l: string) => /\/folders\/[\w-]{20,}/.test(l);
@@ -89,6 +101,7 @@ export function FormBai({ bai, fileChot }: { bai: BaiForm; fileChot?: string | n
   const [goc, setGoc] = useState(bai.caption);
   if (bai.caption !== goc) { setGoc(bai.caption); setCaption(bai.caption); }
   const khoa = bai.trang_thai !== 'soan';
+  const gioMin = useGioSomNhat();
   const ban = dangLuu || dangAI || bai.dang_chay;
   return (
     <form action={actLuu} className="settings wide card">
@@ -138,7 +151,8 @@ export function FormBai({ bai, fileChot }: { bai: BaiForm; fileChot?: string | n
         </div>
         <label>
           <strong>Giờ đăng (giờ Việt Nam)</strong>
-          <input type="datetime-local" name="gio_dang" defaultValue={gioOChon(bai.gio_dang)} style={{ width: 'auto' }} />
+          <span className="meta">Sau bây giờ ít nhất 30 phút.</span>
+          <input type="datetime-local" name="gio_dang" defaultValue={gioOChon(bai.gio_dang)} min={gioMin} style={{ width: 'auto' }} />
         </label>
       </fieldset>
       {!khoa ? (
@@ -153,10 +167,23 @@ export function FormBai({ bai, fileChot }: { bai: BaiForm; fileChot?: string | n
           <KetQua loi={loiLuu} pending={false} />
           {bai.da_dang
             ? <p className="meta">✅ Bài đã đăng — không rút về sửa / hủy được nữa. Link từng nền tảng ở bảng &quot;Từng kênh&quot; phía trên.</p>
-            : <RutVe id={bai.id!} />}
+            : <><DoiGio id={bai.id!} gio={bai.gio_dang} gioMin={gioMin} /><RutVe id={bai.id!} /></>}
         </>
       )}
     </form>
+  );
+}
+
+/** Bài đã duyệt: đổi giờ đăng ngay (app sửa giờ trên Buffer), không cần rút về. */
+function DoiGio({ id, gio, gioMin }: { id: string; gio: string | null; gioMin?: string }) {
+  const [loi, act, dang] = useActionState(doiGioDang, null);
+  return (
+    <div className="actions">
+      <span className="meta">Đổi giờ đăng:</span>
+      <input type="datetime-local" name="gio_moi" defaultValue={gioOChon(gio)} min={gioMin} style={{ width: 'auto', marginTop: 0 }} />
+      <button type="submit" formAction={act} className="ghost" disabled={dang}>🕒 Đổi giờ</button>
+      <KetQua loi={loi} pending={dang} />
+    </div>
   );
 }
 

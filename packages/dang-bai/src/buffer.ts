@@ -126,11 +126,19 @@ export function metadataKenh(kenh: Kenh, daiGiay: number | null | undefined) {
   return { kieu: 'video', metadata: undefined };
 }
 
+/** Tiêu đề video (Facebook hiện ở thư viện video / tab Video của trang; để trống thì FB ghi "Untitled video"):
+ *  câu mở đầu caption, bỏ hashtag, tối đa 100 ký tự; caption trống thì lấy tên bài. */
+export function tieuDeVideo(caption: string | null | undefined, ten: string | null | undefined): string {
+  const dong = (caption ?? '').split(/\r?\n/).map((x) => x.replace(/#[^\s#]+/g, '').replace(/\s+/g, ' ').trim()).find((x) => x.length >= 3);
+  const t = (dong || ten || '').trim();
+  return t.length > 100 ? `${t.slice(0, 99).trimEnd()}…` : t;
+}
+
 const KQ_BAI = `__typename ... on PostActionSuccess { post { id status dueAt } } ... on MutationError { message }`;
 
 /** Tạo bài trên Buffer. nhap=true: bài nháp (không chiếm chỗ); false: lên lịch đăng tự động đúng giờ. */
 export async function taoBai(o: {
-  kenhId: string; kenh: Kenh; text: string; assetId: string; gio: Date; daiGiay?: number | null; nhap: boolean;
+  kenhId: string; kenh: Kenh; text: string; assetId: string; gio: Date; daiGiay?: number | null; nhap: boolean; tieuDe?: string;
 }): Promise<{ id: string; status: string }> {
   const { metadata } = metadataKenh(o.kenh, o.daiGiay);
   const d: any = await goi(`mutation($input: CreatePostInput!) { createPost(input: $input) { ${KQ_BAI} } }`, {
@@ -141,7 +149,8 @@ export async function taoBai(o: {
       mode: 'customScheduled',
       dueAt: o.gio.toISOString(),
       saveToDraft: o.nhap,
-      assets: [{ video: { id: o.assetId } }],
+      // tiêu đề video chỉ gửi cho Facebook (TikTok / Instagram không dùng)
+      assets: [{ video: { id: o.assetId, ...(o.tieuDe && o.kenh === 'facebook' ? { metadata: { title: o.tieuDe } } : {}) } }],
       ...(metadata ? { metadata } : {}),
     },
   });

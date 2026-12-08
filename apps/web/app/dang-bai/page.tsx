@@ -3,22 +3,28 @@ import { laAdmin, requireQuyen } from '@/lib/auth';
 import { formatDateTime } from '@/lib/format';
 import { supabaseServer } from '@/lib/supabase';
 import { TuLamMoi } from '../video/tu-lam-moi';
-import { congNgay, dauNgayISO, dauTuan, gioPhutVN, KY_HIEU_KENH, ngayVN, TEN_KENH, thuNgayVN, trangThaiKenh } from './chung';
+import { bieuTuongKenh, congNgay, dauNgayISO, dauTuan, gioPhutVN, KY_HIEU_KENH, ngayVN, TEN_KENH, thuNgayVN, trangThaiKenh } from './chung';
 import { DangTayForm, XoaBaiForm } from './kenh-nut';
 
 type Kenh = { id: string; kenh: string; trang_thai: string; gio_dang: string | null; tre: boolean; loi: string | null; link: string | null };
-type Bai = { id: string; ten: string; trang_thai: string; gio_dang: string | null; viec: string; loi: string | null; dang_bai_kenh: Kenh[] };
+type Bai = { id: string; ten: string; trang_thai: string; gio_dang: string | null; viec: string; loi: string | null; kenh: string[] | null; dang_bai_kenh: Kenh[] };
+
+/** Kênh để hiện trên lịch: bài đang soạn chưa có dòng kênh → lấy kênh đã chọn, coi là nháp. */
+const kenhHien = (b: Bai): Kenh[] =>
+  b.dang_bai_kenh.length ? b.dang_bai_kenh
+    : (b.kenh ?? []).map((k) => ({ id: k, kenh: k, trang_thai: 'soan', gio_dang: null, tre: false, loi: null, link: null }));
+const tenTT = (t: string) => (t === 'soan' ? 'Đang soạn (chưa duyệt)' : trangThaiKenh(t).ten);
 
 function TheBai({ b, gio = true }: { b: Bai; gio?: boolean }) {
-  const ks = [...b.dang_bai_kenh].sort((x, y) => x.kenh.localeCompare(y.kenh));
+  const ks = [...kenhHien(b)].sort((x, y) => x.kenh.localeCompare(y.kenh));
   return (
     <Link href={`/dang-bai/${b.id}`} className={`lich-bai ${b.trang_thai === 'soan' ? 'lich-soan' : ''}`}>
       <span className="meta">{gio && b.gio_dang ? gioPhutVN(b.gio_dang) : ''}{b.trang_thai === 'soan' ? ' · đang soạn' : ''}</span>
       <strong>{b.ten}</strong>
       <span className="lich-kenh">
         {ks.map((k) => (
-          <span key={k.kenh} className={`chip ${trangThaiKenh(k.trang_thai).lop}`} title={`${TEN_KENH[k.kenh]}: ${trangThaiKenh(k.trang_thai).ten}${k.tre ? ' (trễ giờ hẹn vì Buffer hết chỗ)' : ''}`}>
-            {KY_HIEU_KENH[k.kenh]} {k.trang_thai === 'da-dang' || k.trang_thai === 'dang-tay' ? '✓' : k.trang_thai === 'loi' ? '⚠' : k.trang_thai === 'len-lich' ? '⏰' : '…'}
+          <span key={k.kenh} className={`chip ${trangThaiKenh(k.trang_thai).lop}`} title={`${TEN_KENH[k.kenh]}: ${tenTT(k.trang_thai)}${k.tre ? ' (trễ giờ hẹn vì Buffer hết chỗ)' : ''}`}>
+            {KY_HIEU_KENH[k.kenh]} {bieuTuongKenh(k.trang_thai)}
           </span>
         ))}
         {b.viec === 'dang-chay' && <span className="meta">⏳</span>}
@@ -39,7 +45,7 @@ export default async function DangBai({ searchParams }: { searchParams: Promise<
   const den = congNgay(tu, soNgay);
 
   const supabase = await supabaseServer();
-  const chon = 'id, ten, trang_thai, gio_dang, viec, loi, dang_bai_kenh(id, kenh, trang_thai, gio_dang, tre, loi, link)';
+  const chon = 'id, ten, trang_thai, gio_dang, viec, loi, kenh, dang_bai_kenh(id, kenh, trang_thai, gio_dang, tre, loi, link)';
   const [{ data: trongKy }, { data: soan }, { data: loiKenh }, { count: choSlot }, lanChay] = await Promise.all([
     supabase.from('dang_bai').select(chon).neq('trang_thai', 'huy').gte('gio_dang', dauNgayISO(tu)).lt('gio_dang', dauNgayISO(den)).order('gio_dang'),
     supabase.from('dang_bai').select(chon).eq('trang_thai', 'soan').order('updated_at', { ascending: false }).limit(50),
@@ -122,9 +128,9 @@ export default async function DangBai({ searchParams }: { searchParams: Promise<
                 {b.trang_thai === 'soan' && <><span className="meta"> · đang soạn (chưa duyệt) </span><XoaBaiForm id={b.id} gon /></>}
                 {b.loi && <div className="warn">{b.loi}</div>}
                 <div className="inline wrap">
-                  {[...b.dang_bai_kenh].sort((x, y) => x.kenh.localeCompare(y.kenh)).map((k) => (
+                  {[...kenhHien(b)].sort((x, y) => x.kenh.localeCompare(y.kenh)).map((k) => (
                     <span key={k.kenh} className={`chip ${trangThaiKenh(k.trang_thai).lop}`}>
-                      {TEN_KENH[k.kenh]}: {trangThaiKenh(k.trang_thai).ten}
+                      {bieuTuongKenh(k.trang_thai)} {TEN_KENH[k.kenh]}: {tenTT(k.trang_thai)}
                       {k.gio_dang && k.gio_dang !== b.gio_dang ? ` (${gioPhutVN(k.gio_dang)})` : ''}
                       {k.link && <> · <a href={k.link} target="_blank">xem bài</a></>}
                     </span>

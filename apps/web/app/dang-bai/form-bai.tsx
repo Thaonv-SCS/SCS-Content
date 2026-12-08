@@ -1,8 +1,8 @@
 'use client';
 
-import { useActionState, useState } from 'react';
+import { useActionState, useState, useTransition } from 'react';
 import { KENH_GIAO_DIEN } from './chung';
-import { luuBai, rutVeSua, taoBaiTay, vietCaptionAI } from './actions';
+import { luuBai, rutVeSua, taoBaiTay, timVideoDrive, vietCaptionAI } from './actions';
 
 /** ISO → giá trị ô chọn ngày giờ theo giờ Việt Nam ("2026-12-08T19:30"). */
 export function gioOChon(iso: string | null | undefined): string {
@@ -29,6 +29,56 @@ export interface BaiForm {
   gio_dang: string | null;
   trang_thai: string;
   dang_chay: boolean;
+  /** có kênh đã đăng → không rút về / hủy được nữa */
+  da_dang?: boolean;
+}
+
+const laThuMuc = (l: string) => /\/folders\/[\w-]{20,}/.test(l);
+
+/** Ô link Drive: dán link file video HOẶC link thư mục (app tìm video trong thư mục, nhiều video thì cho chọn). */
+function OLinkDrive({ macDinh, fileChot }: { macDinh: string; fileChot?: string | null }) {
+  const [link, setLink] = useState(macDinh);
+  const [goc, setGoc] = useState(macDinh);
+  if (macDinh !== goc) { setGoc(macDinh); setLink(macDinh); } // lưu xong app đổi thư mục → link file
+  const [ds, setDs] = useState<{ ten: string; link: string; sua: string }[] | null>(null);
+  const [loi, setLoi] = useState<string | null>(null);
+  const [dangTim, batDau] = useTransition();
+  const tim = (l: string) => batDau(async () => {
+    setLoi(null); setDs(null);
+    const kq = await timVideoDrive(l);
+    if (kq.loi) setLoi(kq.loi);
+    else if (kq.videos.length === 1) setLink(kq.videos[0]!.link);
+    else setDs(kq.videos);
+  });
+  return (
+    <label>
+      <strong>Link Google Drive của video (hoặc thư mục chứa video)</strong>
+      <span className="meta">
+        Chuột phải video / thư mục trên Drive → Chia sẻ → "Bất kỳ ai có đường liên kết" → Sao chép đường liên kết.
+        Dán link thư mục thì app tự tìm video trong đó (chỉ lớp ngoài, không vào thư mục con).
+        {fileChot && <> File chốt trên máy dựng: <code>{fileChot}</code></>}
+      </span>
+      <input name="link_drive" value={link} placeholder="https://drive.google.com/file/d/…/view  hoặc  https://drive.google.com/drive/folders/…"
+        onChange={(e) => { setLink(e.target.value); setDs(null); setLoi(null); if (laThuMuc(e.target.value)) tim(e.target.value); }} />
+      {laThuMuc(link) && (
+        <span className="inline wrap">
+          <button type="button" className="ghost" disabled={dangTim} onClick={() => tim(link)}>🔍 Tìm video trong thư mục</button>
+          {dangTim && <span className="meta">Đang mở thư mục…</span>}
+        </span>
+      )}
+      {loi && <span className="warn">{loi}</span>}
+      {ds && (
+        <span className="settings">
+          <span className="meta">Thư mục có {ds.length} video — chọn video để đăng:</span>
+          {ds.map((v) => (
+            <button key={v.link} type="button" className="ghost" style={{ textAlign: 'left' }} onClick={() => { setLink(v.link); setDs(null); }}>
+              🎬 {v.ten}{v.sua ? <span className="meta"> · sửa {v.sua}</span> : null}
+            </button>
+          ))}
+        </span>
+      )}
+    </label>
+  );
 }
 
 export function FormBai({ bai, fileChot }: { bai: BaiForm; fileChot?: string | null }) {
@@ -48,14 +98,7 @@ export function FormBai({ bai, fileChot }: { bai: BaiForm; fileChot?: string | n
           <strong>Tên bài đăng</strong>
           <input name="ten" defaultValue={bai.ten} required />
         </label>
-        <label>
-          <strong>Link Google Drive của video</strong>
-          <span className="meta">
-            Chuột phải video trên Drive → Chia sẻ → "Bất kỳ ai có đường liên kết" → Sao chép đường liên kết.
-            {fileChot && <> File chốt trên máy dựng: <code>{fileChot}</code></>}
-          </span>
-          <input name="link_drive" defaultValue={bai.link_drive ?? ''} placeholder="https://drive.google.com/file/d/…/view" />
-        </label>
+        <OLinkDrive macDinh={bai.link_drive ?? ''} fileChot={fileChot} />
         {bai.nguon === 'tay' && (
           <>
             <label>
@@ -108,7 +151,9 @@ export function FormBai({ bai, fileChot }: { bai: BaiForm; fileChot?: string | n
       ) : (
         <>
           <KetQua loi={loiLuu} pending={false} />
-          <RutVe id={bai.id!} />
+          {bai.da_dang
+            ? <p className="meta">✅ Bài đã đăng — không rút về sửa / hủy được nữa. Link từng nền tảng ở bảng &quot;Từng kênh&quot; phía trên.</p>
+            : <RutVe id={bai.id!} />}
         </>
       )}
     </form>

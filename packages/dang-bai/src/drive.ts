@@ -10,6 +10,43 @@ export function maDrive(link: string): string | null {
   return m?.[1] ?? null;
 }
 
+/** Link thư mục Drive ("…/drive/folders/<mã>" hoặc "…/drive/u/0/folders/<mã>") → mã thư mục. */
+export function maThuMuc(link: string): string | null {
+  return link.trim().match(/\/folders\/([\w-]{20,})/)?.[1] ?? null;
+}
+
+export const linkFile = (id: string) => `https://drive.google.com/file/d/${id}/view`;
+
+export interface VideoTrongThuMuc { id: string; ten: string; link: string; sua: string }
+
+/** Liệt kê video trong thư mục Drive chia sẻ "Bất kỳ ai có đường liên kết" (trang xem thư mục nhúng của Google, không cần khóa).
+ *  Chỉ đọc lớp ngoài cùng (không vào thư mục con). Đã thử 2026-12-08 với thư mục công khai 5 file .mov. */
+export async function timVideoThuMuc(link: string): Promise<{ ok: boolean; loi?: string; videos: VideoTrongThuMuc[] }> {
+  const id = maThuMuc(link);
+  if (!id) return { ok: false, loi: 'Không đọc được link thư mục Drive.', videos: [] };
+  let html: string;
+  try {
+    const r = await fetch(`https://drive.google.com/embeddedfolderview?id=${id}`, { cache: 'no-store', signal: AbortSignal.timeout(15_000) });
+    if (r.status === 404) return { ok: false, loi: 'Drive báo không có thư mục này, hoặc thư mục chưa chia sẻ "Bất kỳ ai có đường liên kết".', videos: [] };
+    if (!r.ok) return { ok: false, loi: `Drive không mở được thư mục (HTTP ${r.status}).`, videos: [] };
+    html = await r.text();
+  } catch (e) {
+    return { ok: false, loi: `Không mở được thư mục Drive: ${(e as Error).message}`, videos: [] };
+  }
+  const giaiMa = (s: string) => s.replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+  const videos: VideoTrongThuMuc[] = [];
+  for (const phan of html.split('class="flip-entry" id="entry-').slice(1)) {
+    const ma = phan.match(/^([\w-]{20,})"/)?.[1];
+    const ten = giaiMa(phan.match(/class="flip-entry-title">([^<]*)</)?.[1] ?? '');
+    const laVideo = /\/type\/video\//.test(phan) || /\.(mp4|mov|m4v|webm|mkv|avi)$/i.test(ten);
+    if (ma && laVideo && !/\/folders\//.test(phan.split('</a>')[0] ?? '')) {
+      videos.push({ id: ma, ten, link: linkFile(ma), sua: phan.match(/flip-entry-last-modified"><div>([^<]*)</)?.[1] ?? '' });
+    }
+  }
+  if (!videos.length) return { ok: false, loi: 'Thư mục không có file video nào (hoặc chưa chia sẻ "Bất kỳ ai có đường liên kết").', videos };
+  return { ok: true, videos };
+}
+
 export const linkTaiThang = (id: string) => `https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t`;
 
 export interface KiemDrive {

@@ -1,5 +1,5 @@
 // Dùng được cả ở trình duyệt (không kéo SDK / khóa Buffer vào): chỉ import file nhãn thuần.
-export { TRANG_THAI_KENH, trangThaiKenh, TEN_KENH, KY_HIEU_KENH } from '@app/dang-bai/src/nhan.ts';
+export { TRANG_THAI_KENH, trangThaiKenh, TEN_KENH, KY_HIEU_KENH, bieuTuongKenh } from '@app/dang-bai/src/nhan.ts';
 
 export const KENH_GIAO_DIEN = [
   { ma: 'facebook', ten: 'Facebook' },

@@ -12,3 +12,9 @@ export const trangThaiKenh = (t: string) => TRANG_THAI_KENH[t] ?? { ten: t, lop:
 
 export const TEN_KENH: Record<string, string> = { facebook: 'Facebook', tiktok: 'TikTok', instagram: 'Instagram' };
 export const KY_HIEU_KENH: Record<string, string> = { facebook: 'FB', tiktok: 'TT', instagram: 'IG' };
+
+/** Biểu tượng trên lịch (chủ shop chốt 2026-12-08): ✅ đã đăng · ⏰ đã lên lịch · 📝 nháp · ❌ lỗi · ⏳ đang tải video lên Buffer. */
+export const BIEU_TUONG_KENH: Record<string, string> = {
+  'da-dang': '✅', 'dang-tay': '✅', 'len-lich': '⏰', 'nhap-buffer': '📝', soan: '📝', loi: '❌', 'cho-chuan-bi': '⏳', huy: '—',
+};
+export const bieuTuongKenh = (t: string) => BIEU_TUONG_KENH[t] ?? '📝';

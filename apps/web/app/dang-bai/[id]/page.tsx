@@ -30,6 +30,7 @@ export default async function BaiDang({ params }: { params: Promise<{ id: string
   const dangChay = b.viec === 'dang-chay' || kenh.some((k) => k.trang_thai === 'cho-chuan-bi');
   const fileChot = (v?.ket_qua as { file?: string } | null)?.file ?? null;
   const coSoLieu = kenh.some((k) => k.so_lieu);
+  const daDang = kenh.some((k) => k.trang_thai === 'da-dang' || k.trang_thai === 'dang-tay');
 
   return (
     <>
@@ -37,8 +38,9 @@ export default async function BaiDang({ params }: { params: Promise<{ id: string
       <p><Link href="/dang-bai">← Đăng bài</Link></p>
       <div className="inline title-row">
         <h1>{b.ten}</h1>
-        <span className="badge">{b.trang_thai === 'soan' ? 'Đang soạn' : b.trang_thai === 'da-duyet' ? 'Đã duyệt' : 'Đã hủy'}</span>
-        {b.trang_thai !== 'huy' && <XoaBaiForm id={b.id} />}
+        <span className="badge">{daDang ? '✅ Đã đăng' : b.trang_thai === 'soan' ? 'Đang soạn' : b.trang_thai === 'da-duyet' ? 'Đã duyệt' : 'Đã hủy'}</span>
+        {b.trang_thai !== 'huy' && !daDang && <XoaBaiForm id={b.id} />}
+        <Link href="/dang-bai/moi" className="button ghost">＋ Tạo bài khác</Link>
       </div>
       <p className="meta">
         {b.nguon === 'video' && v ? <>Từ Video editor: <Link href={`/video/${v.id}`}>{v.ten}</Link></> : 'Video dựng tay'}
@@ -65,7 +67,7 @@ export default async function BaiDang({ params }: { params: Promise<{ id: string
                       {k.gio_dang && <div className="meta">{k.trang_thai === 'da-dang' || k.trang_thai === 'dang-tay' ? 'đăng' : 'giờ đăng'} {formatDateTime(k.da_dang_luc ?? k.gio_dang)}{k.tre ? ' (trễ giờ hẹn vì Buffer hết chỗ)' : ''}</div>}
                       {k.loi && <div className="warn">{k.loi}</div>}
                     </td>
-                    <td>{k.link && <a href={k.link} target="_blank">Xem bài ↗</a>}</td>
+                    <td>{k.link ? <a href={k.link} target="_blank" rel="noreferrer">Xem bài trên {TEN_KENH[k.kenh]} ↗</a> : (k.trang_thai === 'da-dang' || k.trang_thai === 'dang-tay') && <span className="meta">chưa có link</span>}</td>
                     <td>
                       {k.trang_thai === 'loi' && (
                         <div className="settings">
@@ -113,7 +115,7 @@ export default async function BaiDang({ params }: { params: Promise<{ id: string
         fileChot={fileChot}
         bai={{
           id: b.id, ten: b.ten, nguon: b.nguon, link_drive: b.link_drive, san_pham: b.san_pham, ghi_chu: b.ghi_chu,
-          caption: b.caption ?? '', kenh: b.kenh ?? [], gio_dang: b.gio_dang, trang_thai: b.trang_thai, dang_chay: b.viec === 'dang-chay',
+          caption: b.caption ?? '', kenh: b.kenh ?? [], gio_dang: b.gio_dang, trang_thai: b.trang_thai, dang_chay: b.viec === 'dang-chay', da_dang: daDang,
         }}
       />
 

@@ -3,7 +3,7 @@
 import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { chuanBi, KENH, kiemLinkDrive, rutVe, vietCaption } from '@app/dang-bai';
+import { chuanBi, KENH, kiemLinkDrive, maThuMuc, rutVe, timVideoThuMuc, vietCaption, type VideoTrongThuMuc } from '@app/dang-bai';
 import { userClient } from '@app/du-an';
 import { kiemQuyen } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase';
@@ -46,6 +46,30 @@ function docForm(f: FormData) {
   };
 }
 
+/** Link thư mục Drive → link file video bên trong (đúng 1 video thì tự chọn; nhiều video thì bắt chọn). */
+async function giaiLinkThuMuc(link: string | null): Promise<{ link: string | null; loi?: string }> {
+  if (!link || !maThuMuc(link)) return { link };
+  const kq = await timVideoThuMuc(link);
+  if (!kq.ok) return { link, loi: kq.loi };
+  if (kq.videos.length > 1) return { link, loi: `Thư mục có ${kq.videos.length} video — bấm "🔍 Tìm video trong thư mục" rồi chọn 1 video.` };
+  return { link: kq.videos[0]!.link };
+}
+
+/** Nút "Tìm video trong thư mục" ở form soạn bài. */
+export async function timVideoDrive(link: string): Promise<{ loi?: string; videos: VideoTrongThuMuc[] }> {
+  const denied = await kiemQuyen('dang-bai');
+  if (denied) return { loi: denied, videos: [] };
+  const kq = await timVideoThuMuc(link);
+  return { loi: kq.loi, videos: kq.videos };
+}
+
+/** Có kênh đã đăng (Buffer hoặc đăng tay) → khóa: không rút về, không hủy (chủ shop chốt 2026-12-08). */
+async function daDangKenhNao(supabase: Awaited<ReturnType<typeof supabaseServer>>, id: string): Promise<boolean> {
+  const { count } = await supabase.from('dang_bai_kenh').select('id', { count: 'exact', head: true })
+    .eq('dang_bai_id', id).in('trang_thai', ['da-dang', 'dang-tay']);
+  return !!count;
+}
+
 // ───────────── Tạo ─────────────
 
 /** Video dựng tay: dán link Drive + tên + sản phẩm. */
@@ -54,6 +78,9 @@ export async function taoBaiTay(_: string | null, f: FormData): Promise<string |
   if (denied) return denied;
   const d = docForm(f);
   if (!d.ten) return 'Đặt tên cho bài đăng (vd tên video).';
+  const gl = await giaiLinkThuMuc(d.link_drive);
+  if (gl.loi) return gl.loi;
+  d.link_drive = gl.link;
   const supabase = await supabaseServer();
   const { data, error } = await supabase.from('dang_bai').insert({ ...d, nguon: 'tay' }).select('id').single();
   if (error) return `Lỗi lưu: ${error.message}`;
@@ -84,6 +111,9 @@ export async function luuBai(_: string | null, f: FormData): Promise<string | nu
   const id = s(f, 'id');
   const d = docForm(f);
   if (!d.ten) return 'Bài đăng cần tên.';
+  const gl = await giaiLinkThuMuc(d.link_drive);
+  if (gl.loi) return gl.loi;
+  d.link_drive = gl.link;
   const supabase = await supabaseServer();
   const { data: cu } = await supabase.from('dang_bai').select('trang_thai, link_drive').eq('id', id).single();
   if (cu?.trang_thai !== 'soan') return 'Bài đã duyệt — bấm "Rút về sửa" trước khi sửa.';
@@ -142,6 +172,7 @@ export async function rutVeSua(_: string | null, f: FormData): Promise<string | 
   if (denied) return denied;
   const id = s(f, 'id');
   const supabase = await supabaseServer();
+  if (await daDangKenhNao(supabase, id)) return 'Bài đã đăng — không rút về sửa được nữa.';
   const loi = await rutVe(supabase, id);
   if (loi.length) return `Không gỡ được trên Buffer: ${loi.join('; ')}`;
   await supabase.from('dang_bai').update({ trang_thai: 'soan', loi: null }).eq('id', id);
@@ -153,6 +184,7 @@ export async function xoaBaiDang(f: FormData): Promise<void> {
   if (await kiemQuyen('dang-bai')) return;
   const id = s(f, 'id');
   const supabase = await supabaseServer();
+  if (await daDangKenhNao(supabase, id)) return; // bài đã đăng: không hủy được
   await rutVe(supabase, id);
   await supabase.from('dang_bai').update({ trang_thai: 'huy' }).eq('id', id);
   revalidatePath('/dang-bai', 'layout');

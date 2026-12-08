@@ -15,7 +15,7 @@ import { supabaseServer } from '@/lib/supabase';
  */
 async function startRun(task: RunTask, force: boolean): Promise<string | null> {
   const { NETLIFY, VERCEL } = process.env;
-  const GITHUB_TOKEN = process.env.GITHUB_TOKEN?.trim();
+  const GITHUB_TOKEN = (process.env.GITHUB_KHO_TOKEN || process.env.GITHUB_TOKEN)?.trim();
   const GITHUB_REF = process.env.GITHUB_REF?.trim() || 'main';
   // Chấp nhận cả "owner/repo", link "https://github.com/owner/repo(.git)", lẫn dấu cách thừa
   const GITHUB_REPO = process.env.GITHUB_REPO?.trim()

@@ -7,7 +7,8 @@
  */
 
 export default async () => {
-  const token = process.env.GITHUB_TOKEN?.trim();
+  // chìa mới (GITHUB_KHO_TOKEN, cần quyền Actions: ghi) ưu tiên; GITHUB_TOKEN cũ hết hạn 2026-12 làm hàng chờ ngừng chạy
+  const token = (process.env.GITHUB_KHO_TOKEN || process.env.GITHUB_TOKEN)?.trim();
   const repo = process.env.GITHUB_REPO?.trim()
     .replace(/^https?:\/\/github\.com\//i, '')
     .replace(/\.git$/i, '')

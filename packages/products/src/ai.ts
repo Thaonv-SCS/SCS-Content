@@ -93,6 +93,7 @@ BẢNG THÔNG SỐ (table_values): đúng một giá trị cho mỗi dòng, theo
 - Ô Trọng lượng trống → "N/A, tương đối nhẹ".
 - Ô Cầu thủ tiêu biểu trống → được gợi ý vài cầu thủ nổi tiếng gắn với dòng sản phẩm này, NHƯNG phải ghi vào to_verify.
 - Ô trống khác → "Đang cập nhật" và ghi tên ô vào missing.
+- Ô bảng chỉ ghi CHỮ THƯỜNG: KHÔNG dùng cú pháp [[link:…]] trong table_values (link ô đầu do hệ thống tự gắn).
 
 ĐOẠN VĂN (paragraphs): 3–4 đoạn, tổng 200–350 chữ, theo trình tự như mẫu: mở bài (tên đầy đủ in đậm, bộ sưu tập, vị trí của sản phẩm) → thiết kế / phối màu → form / phân khúc / chất liệu → đế / công nghệ và kiểu cầu thủ phù hợp. In đậm cụm quan trọng bằng **…**.
 

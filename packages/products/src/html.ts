@@ -15,14 +15,19 @@ export const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 /** **chữ đậm** → <strong>, giữ nguyên phần còn lại (đã escape). */
 const inline = (s: string) => esc(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
 
+/** Gỡ đánh dấu link [[link:KHÓA|chữ]] → chỉ còn chữ (chỗ không được gắn link bằng đánh dấu, vd bảng thông số). */
+export const boDanhDauLink = (s: string) => s.replace(/\[\[link:[^|\]]*\|([^\]]*)\]\]/g, '$1');
+
 /** Bảng thông số đúng khung đang dùng trên soccerstore.vn: 3 cột (STT · nhãn · giá trị). */
 export function renderSpecTable(rows: { label: string; value: string }[], lineLink?: string): string {
   const body = rows
     .map((r, i) => {
-      const lines = r.value.split(/\n+/).filter(Boolean);
+      // AI đôi khi viết ô bảng theo cú pháp link của đoạn văn ("[[link:brand|NMS Maestri 1.0]]") → gỡ, chỉ giữ chữ
+      // (link ô đầu do hệ thống tự gắn bên dưới; lỗi chủ shop báo 2026-12-09)
+      const lines = boDanhDauLink(r.value).split(/\n+/).map((l) => l.trim()).filter(Boolean);
       let value = lines.map((l) => `<p>${inline(l)}</p>`).join('\n');
       // Dòng đầu (Dòng giày / Dòng bóng…) gắn link về danh mục dòng, như sản phẩm cũ
-      if (i === 0 && lineLink && lines.length) value = `<p><a href="${esc(lineLink)}">${esc(lines[0]!)}</a></p>`;
+      if (i === 0 && lineLink && lines.length) value = `<p><a href="${esc(lineLink)}">${esc(lines[0]!.replace(/\.+$/, ''))}</a></p>`;
       return `<tr>\n<td>\n<p>${i + 1}</p>\n</td>\n<td>\n<p>${esc(r.label)}</p>\n</td>\n<td>\n${value}\n</td>\n</tr>`;
     })
     .join('\n');

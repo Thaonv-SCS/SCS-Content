@@ -127,11 +127,17 @@ export function metadataKenh(kenh: Kenh, daiGiay: number | null | undefined) {
 }
 
 /** Tiêu đề video (Facebook hiện ở thư viện video / tab Video của trang; để trống thì FB ghi "Untitled video"):
- *  câu mở đầu caption, bỏ hashtag, tối đa 100 ký tự; caption trống thì lấy tên bài. */
-export function tieuDeVideo(caption: string | null | undefined, ten: string | null | undefined): string {
+ *  tiêu đề chủ shop tự nhập khi soạn; không nhập thì câu mở đầu caption (bỏ hashtag, tối đa 100 ký tự, cắt ở chỗ hết từ);
+ *  caption trống thì lấy tên bài. */
+export function tieuDeVideo(caption: string | null | undefined, ten: string | null | undefined, tuNhap?: string | null): string {
+  const nhap = (tuNhap ?? '').replace(/\s+/g, ' ').trim();
+  if (nhap) return nhap.slice(0, 255);
   const dong = (caption ?? '').split(/\r?\n/).map((x) => x.replace(/#[^\s#]+/g, '').replace(/\s+/g, ' ').trim()).find((x) => x.length >= 3);
   const t = (dong || ten || '').trim();
-  return t.length > 100 ? `${t.slice(0, 99).trimEnd()}…` : t;
+  if (t.length <= 100) return t;
+  const cat = t.slice(0, 100);
+  const het = cat.lastIndexOf(' ');
+  return `${(het > 60 ? cat.slice(0, het) : cat.slice(0, 99)).replace(/[\s,;:–-]+$/, '')}…`;
 }
 
 const KQ_BAI = `__typename ... on PostActionSuccess { post { id status dueAt } } ... on MutationError { message }`;

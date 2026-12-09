@@ -25,6 +25,8 @@ export interface BaiForm {
   san_pham: string | null;
   ghi_chu: string | null;
   caption: string;
+  /** tiêu đề video Facebook tự nhập (trống = lấy câu đầu caption) */
+  tieu_de: string | null;
   kenh: string[];
   gio_dang: string | null;
   trang_thai: string;
@@ -125,6 +127,11 @@ export function FormBai({ bai, fileChot }: { bai: BaiForm; fileChot?: string | n
             </label>
           </>
         )}
+        <label>
+          <strong>Tiêu đề video (Facebook)</strong>
+          <span className="meta">Hiện ở mục Video của trang Facebook. Để trống thì app tự lấy câu đầu caption (có thể bị cắt nếu câu dài).</span>
+          <input name="tieu_de" defaultValue={bai.tieu_de ?? ''} maxLength={255} placeholder="vd: 3 bước chọn giày bóng đá tốt nhất" />
+        </label>
         <label>
           <strong>Caption</strong>
           <span className="meta">Dùng chung Facebook / TikTok / Instagram. Admin tự viết; cần thì bấm nút AI bên dưới (tốn phí).</span>

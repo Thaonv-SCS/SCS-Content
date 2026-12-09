@@ -41,6 +41,7 @@ function docForm(f: FormData) {
     san_pham: s(f, 'san_pham') || null,
     ghi_chu: s(f, 'ghi_chu') || null,
     caption: String(f.get('caption') ?? ''),
+    tieu_de: s(f, 'tieu_de') || null,
     kenh: f.getAll('kenh').map(String).filter((k) => MA_KENH.includes(k)),
     gio_dang: gioVN(s(f, 'gio_dang')),
   };

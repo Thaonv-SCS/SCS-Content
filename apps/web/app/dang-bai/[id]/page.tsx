@@ -115,7 +115,7 @@ export default async function BaiDang({ params }: { params: Promise<{ id: string
         fileChot={fileChot}
         bai={{
           id: b.id, ten: b.ten, nguon: b.nguon, link_drive: b.link_drive, san_pham: b.san_pham, ghi_chu: b.ghi_chu,
-          caption: b.caption ?? '', kenh: b.kenh ?? [], gio_dang: b.gio_dang, trang_thai: b.trang_thai, dang_chay: b.viec === 'dang-chay', da_dang: daDang,
+          caption: b.caption ?? '', tieu_de: b.tieu_de ?? null, kenh: b.kenh ?? [], gio_dang: b.gio_dang, trang_thai: b.trang_thai, dang_chay: b.viec === 'dang-chay', da_dang: daDang,
         }}
       />
 

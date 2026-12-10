@@ -129,7 +129,7 @@ Muốn thêm hiệu ứng: chủ shop gửi đoạn video mẫu, Claude làm th�
 
 **Đã làm (2026-12-10, chủ shop bảo "làm đủ hết")**: 4 hiệu ứng trên và thêm 3 hiệu ứng: **thẻ giá** (giá cũ gạch ngang, giá mới vàng nảy lên, tiếng xu), **khoanh / mũi tên** (vòng đỏ hoặc mũi tên chỉ chi tiết trên cảnh trám, có chữ nhãn), **zoom giật** (phóng nhanh vào khung rồi trả lại).
 - Kho nằm ở `Hieu ung/<mã>/` trong repo máy dựng: `hieu-ung.json` (AI đọc để chọn) + `xem.mp4` (clip xem trước). Code vẽ nằm trong `cong-cu/hieu_ung.py`.
-- Bật cho phong cách bằng `thong-so.json` → `"hieu_ung": true` (đang bật cho Avatar). Bộ não đặt hiệu ứng vào mảng `hieu_ung` của kế hoạch dựng, khoảng 4–8 cái mỗi video. Máy kiểm tra để 2 hiệu ứng không chồng nhau.
+- **Bật sẵn cho mọi phong cách** dùng máy dựng chung: Cơ bản, Avatar và phong cách làm sau này (chủ shop chốt 2026-12-10). Muốn tắt cho 1 phong cách thì ghi `"hieu_ung": false` vào `thong-so.json`. **Đồ họa đang tắt**, vì phong cách này có máy dựng riêng và không có người thật. Bộ não đặt hiệu ứng vào mảng `hieu_ung` của kế hoạch dựng, khoảng 4–8 cái mỗi video. Máy kiểm tra để 2 hiệu ứng không chồng nhau.
 - Thẻ giá, thanh tìm kiếm và giày lơ lửng **tự đặt ngay dưới mặt người nói**, không che mặt. Mặt meme chỉ dùng ở đoạn người nói.
 - Ảnh giày lơ lửng: máy tự tìm ảnh sản phẩm trên web soccerstore.vn rồi tách nền.
 - App: Kho Đồ họa có thêm tab **Hiệu ứng**, chỉ để xem clip mẫu và đọc lúc nào dùng. Muốn chỉ định hiệu ứng thì ghi vào ghi chú lúc tạo video hoặc vào góp ý.

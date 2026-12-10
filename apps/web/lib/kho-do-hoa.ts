@@ -91,8 +91,10 @@ export async function docKho(): Promise<{ hinh: HinhKho[]; tuThe: TuThe[]; hoSo:
 
 /** Nội dung 1 file trong kho (ảnh nhỏ cho trang Kho). */
 export async function docFile(duong: string): Promise<Response> {
-  if (!/^(_nho\/(kho-hinh|nhan-vat)\/[^/]+\.jpg|(kho-hinh|nhan-vat)\/[^/]+\.png|avatar\/anh\/[\w-]+\.jpg)$/.test(duong)) throw new LoiKho('Đường dẫn không hợp lệ');
-  return gh(`/repos/${REPO()}/contents/${duong.split('/').map(encodeURIComponent).join('/')}?ref=${NHANH_KHO}`, {
+  // clip xem trước hiệu ứng nằm cùng code máy dựng (nhánh main), còn lại ở nhánh kho
+  const hu = /^Hieu ung\/[\w-]+\/xem\.mp4$/.test(duong);
+  if (!hu && !/^(_nho\/(kho-hinh|nhan-vat)\/[^/]+\.jpg|(kho-hinh|nhan-vat)\/[^/]+\.png|avatar\/anh\/[\w-]+\.jpg)$/.test(duong)) throw new LoiKho('Đường dẫn không hợp lệ');
+  return gh(`/repos/${REPO()}/contents/${duong.split('/').map(encodeURIComponent).join('/')}?ref=${hu ? 'main' : NHANH_KHO}`, {
     headers: { Accept: 'application/vnd.github.raw' },
   });
 }
@@ -192,4 +194,33 @@ export async function suaLook(id: string, sua: Partial<Record<'ten' | 'mo_ta' | 
   else delete data[id];
   await ghiFile('avatar/sua-tay.json', `${JSON.stringify(data, null, 1)}
 `, sha, `App: ${ai} sửa look ${id.slice(0, 8)}`);
+}
+
+// ───────────── Kho hiệu ứng (A4) ─────────────
+//   Hieu ung/<mã>/hieu-ung.json + xem.mp4 nằm ở nhánh main (cùng code máy dựng vẽ hiệu ứng) — app CHỈ XEM.
+export interface HieuUng {
+  ma: string; ten: string; nguon: string; dung_khi: string; tham_so: Record<string, string>; vi_du: unknown; co_xem: boolean; sha_xem: string;
+}
+
+type MucCay = { name: string; object: { entries?: Muc[] } | null };
+
+export async function docHieuUng(): Promise<HieuUng[]> {
+  const [chu, ten] = REPO().split('/');
+  const q = `query($o: String!, $n: String!, $e: String!) { repository(owner: $o, name: $n) {
+    object(expression: $e) { ... on Tree { entries { name object { ... on Tree { entries { name oid object { ... on Blob { text } } } } } } } } } }`;
+  const r = await gh('/graphql', { method: 'POST', body: JSON.stringify({ query: q, variables: { o: chu, n: ten, e: 'main:Hieu ung' } }) });
+  const j = (await r.json().catch(() => null)) as { data?: { repository: { object: { entries: MucCay[] } | null } | null }; errors?: { message: string }[] } | null;
+  if (!r.ok || !j) throw new LoiKho(`GitHub lỗi HTTP ${r.status} khi đọc kho hiệu ứng.`);
+  if (j.errors?.length) throw new LoiKho(`GitHub: ${j.errors.map((e) => e.message).join('; ')}`);
+  const ds = j.data?.repository?.object?.entries ?? [];
+  return ds.filter((d) => d.object?.entries).map((d) => {
+    const f = d.object!.entries!;
+    let m: Partial<HieuUng> = {};
+    try { m = JSON.parse(f.find((e) => e.name === 'hieu-ung.json')?.object?.text ?? '{}'); } catch { /* json hỏng: hiện tên thôi */ }
+    const xem = f.find((e) => e.name === 'xem.mp4');
+    return {
+      ma: d.name, ten: m.ten ?? d.name, nguon: m.nguon ?? '', dung_khi: m.dung_khi ?? '',
+      tham_so: (m.tham_so ?? {}) as Record<string, string>, vi_du: m.vi_du ?? null, co_xem: Boolean(xem), sha_xem: xem?.oid ?? '',
+    };
+  });
 }

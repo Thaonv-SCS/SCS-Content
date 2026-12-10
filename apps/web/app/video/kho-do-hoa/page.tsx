@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { requireVideo } from '@/lib/auth';
-import { docKho, docLook, LoiKho } from '@/lib/kho-do-hoa';
+import { docHieuUng, docKho, docLook, LoiKho } from '@/lib/kho-do-hoa';
 import { TheLook } from './the-look';
 import { TheHinh, TheTuThe } from './the-kho';
 
@@ -8,14 +8,16 @@ import { TheHinh, TheTuThe } from './the-kho';
 export default async function KhoDoHoa({ searchParams }: { searchParams: Promise<{ tab?: string; nhan?: string; q?: string }> }) {
   const me = await requireVideo();
   const sp = await searchParams;
-  const tab = sp.tab === 'nhan-vat' ? 'nhan-vat' : sp.tab === 'avatar' ? 'avatar' : 'hinh';
+  const tab = sp.tab === 'nhan-vat' ? 'nhan-vat' : sp.tab === 'avatar' ? 'avatar' : sp.tab === 'hieu-ung' ? 'hieu-ung' : 'hinh';
   const sua = me.role === 'admin' || me.videoQuyen.includes('lam');
 
   let kho: Awaited<ReturnType<typeof docKho>> | null = null;
   let look: Awaited<ReturnType<typeof docLook>> | null = null;
+  let hieuUng: Awaited<ReturnType<typeof docHieuUng>> | null = null;
   let loi: string | null = null;
   try {
-    [kho, look] = await Promise.all([docKho(), tab === 'avatar' ? docLook() : Promise.resolve(null)]);
+    [kho, look, hieuUng] = await Promise.all([docKho(), tab === 'avatar' ? docLook() : Promise.resolve(null),
+      tab === 'hieu-ung' ? docHieuUng() : Promise.resolve(null)]);
   } catch (e) {
     loi = e instanceof LoiKho ? e.message : `Lỗi đọc kho: ${(e as Error).message}`;
   }
@@ -41,6 +43,7 @@ export default async function KhoDoHoa({ searchParams }: { searchParams: Promise
         <Link href={link({ tab: 'hinh' })} className={`chip ${tab === 'hinh' ? 'active' : ''}`}>Hình ({kho?.hinh.length ?? '…'})</Link>
         <Link href={link({ tab: 'nhan-vat' })} className={`chip ${tab === 'nhan-vat' ? 'active' : ''}`}>Nhân vật ({kho?.tuThe.length ?? '…'} tư thế)</Link>
         <Link href={link({ tab: 'avatar' })} className={`chip ${tab === 'avatar' ? 'active' : ''}`}>Avatar (look người nói)</Link>
+        <Link href={link({ tab: 'hieu-ung' })} className={`chip ${tab === 'hieu-ung' ? 'active' : ''}`}>Hiệu ứng</Link>
       </div>
       {loi && <p className="warn">⚠ {loi}</p>}
 
@@ -75,6 +78,35 @@ export default async function KhoDoHoa({ searchParams }: { searchParams: Promise
           {!look.look.length && <p className="muted">Chưa có look nào trên kho (máy dựng có phong cách Avatar chưa đẩy kho lên).</p>}
           <div className="luoi-hinh">
             {look.look.map((l) => <TheLook key={l.id} l={l} sua={sua} />)}
+          </div>
+        </>
+      )}
+
+      {hieuUng && tab === 'hieu-ung' && (
+        <>
+          <p className="meta">
+            Hiệu ứng máy tự chèn vào video phong cách Avatar (AI chọn chỗ hợp khi lập kế hoạch dựng). Muốn hiệu ứng nào ở chỗ nào thì
+            ghi vào <strong>ghi chú khi tạo video</strong> hoặc <strong>góp ý bản nháp</strong>, ví dụ: “chỗ nói giá làm thẻ giá, cũ 1tr35 mới 1tr6”,
+            “mở bài làm mặt meme”. Thêm hiệu ứng mới cần sửa code máy dựng — nhắn Claude.
+          </p>
+          {!hieuUng.length && <p className="muted">Chưa có hiệu ứng nào (máy dựng chưa đẩy thư mục Hieu ung lên).</p>}
+          <div className="luoi-hinh">
+            {hieuUng.map((h) => (
+              <div key={h.ma} className="card">
+                {h.co_xem && (
+                  <video src={`/video/kho-do-hoa/anh?p=${encodeURIComponent(`Hieu ung/${h.ma}/xem.mp4`)}&v=${h.sha_xem.slice(0, 8)}`}
+                    controls loop muted playsInline preload="metadata" style={{ width: '100%', borderRadius: 8, background: '#000' }} />
+                )}
+                <strong>{h.ten}</strong> <span className="muted">({h.ma})</span>
+                <p className="meta">Dùng khi: {h.dung_khi}</p>
+                {Object.keys(h.tham_so).length > 0 && (
+                  <details>
+                    <summary className="meta">Tham số</summary>
+                    <ul className="meta">{Object.entries(h.tham_so).map(([k, v]) => <li key={k}><code>{k}</code>: {String(v)}</li>)}</ul>
+                  </details>
+                )}
+              </div>
+            ))}
           </div>
         </>
       )}

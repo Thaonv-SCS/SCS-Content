@@ -11,7 +11,7 @@ export async function GET(req: Request) {
     if (!r.ok) return new Response('Không thấy ảnh', { status: r.status === 404 ? 404 : 502 });
     return new Response(r.body, {
       headers: {
-        'Content-Type': p.endsWith('.png') ? 'image/png' : 'image/jpeg',
+        'Content-Type': p.endsWith('.png') ? 'image/png' : p.endsWith('.mp4') ? 'video/mp4' : 'image/jpeg',
         // ảnh đổi thì tên kèm ?v=<mã phiên bản> đổi theo → giữ lâu trong trình duyệt được
         'Cache-Control': 'private, max-age=86400',
       },

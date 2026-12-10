@@ -127,6 +127,13 @@ Muốn thêm hiệu ứng: chủ shop gửi đoạn video mẫu, Claude làm th�
 | **Giày lơ lửng** | Nhắc tên sản phẩm. Ảnh tách nền (lấy từ web soccerstore.vn hoặc thư mục cảnh trám) trôi nhẹ trước người nói hoặc trên nền video mờ, có bóng đổ. | Mẫu 1 mở bài, mẫu 2 giây 20–47 |
 | **Tiêu đề lớn** | Mở bài và mở từng ý ("3. NGƯỜI CHƠI HỆ ĐƠN GIẢN, HIỆU QUẢ"). Chữ vàng / trắng viền đen, bật lên kèm tiếng đùng. | Cả 2 mẫu |
 
+**Đã làm (2026-12-10, chủ shop bảo "làm đủ hết")**: 4 hiệu ứng trên và thêm 3 hiệu ứng: **thẻ giá** (giá cũ gạch ngang, giá mới vàng nảy lên, tiếng xu), **khoanh / mũi tên** (vòng đỏ hoặc mũi tên chỉ chi tiết trên cảnh trám, có chữ nhãn), **zoom giật** (phóng nhanh vào khung rồi trả lại).
+- Kho nằm ở `Hieu ung/<mã>/` trong repo máy dựng: `hieu-ung.json` (AI đọc để chọn) + `xem.mp4` (clip xem trước). Code vẽ nằm trong `cong-cu/hieu_ung.py`.
+- Bật cho phong cách bằng `thong-so.json` → `"hieu_ung": true` (đang bật cho Avatar). Bộ não đặt hiệu ứng vào mảng `hieu_ung` của kế hoạch dựng, khoảng 4–8 cái mỗi video. Máy kiểm tra để 2 hiệu ứng không chồng nhau.
+- Thẻ giá, thanh tìm kiếm và giày lơ lửng **tự đặt ngay dưới mặt người nói**, không che mặt. Mặt meme chỉ dùng ở đoạn người nói.
+- Ảnh giày lơ lửng: máy tự tìm ảnh sản phẩm trên web soccerstore.vn rồi tách nền.
+- App: Kho Đồ họa có thêm tab **Hiệu ứng**, chỉ để xem clip mẫu và đọc lúc nào dùng. Muốn chỉ định hiệu ứng thì ghi vào ghi chú lúc tạo video hoặc vào góp ý.
+
 ## Giai đoạn làm
 
 | Giai đoạn | Việc | Ai làm | Xong khi |

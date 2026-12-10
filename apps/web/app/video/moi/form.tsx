@@ -5,6 +5,7 @@ import { BUOC, MO_HINH, UOC_TINH, usd } from '@/lib/video';
 import { taoViec } from '../actions';
 import type { Footage, PhongCach } from '@/lib/video';
 import { TaoDoHoaForm } from './do-hoa';
+import { TaoAvatarForm } from './avatar';
 
 /** Tạo video từ Dự án video: điền sẵn, máy dựng đọc kịch bản + shotlist. */
 export type TuDuAn = { id: string; ten: string; tieu_de: string; hook: string; phong_cach: string | null; so_doan: number; so_canh: number };
@@ -13,15 +14,16 @@ export function TaoViecForm({ footage, phongCach, daDung, tuDuAn }: {
   footage: Footage[]; phongCach: PhongCach[]; daDung: string[]; tuDuAn?: TuDuAn | null;
 }) {
   const [pc, setPc] = useState((tuDuAn?.phong_cach && phongCach.some((p) => p.ten === tuDuAn.phong_cach) ? tuDuAn.phong_cach : null)
-    ?? phongCach.find((p) => p.loai !== 'do-hoa')?.ten ?? phongCach[0]?.ten ?? 'co-ban');
-  const doHoa = phongCach.find((p) => p.ten === pc)?.loai === 'do-hoa';
+    ?? phongCach.find((p) => !p.loai || p.loai === 'footage')?.ten ?? phongCach[0]?.ten ?? 'co-ban');
+  const loai = phongCach.find((p) => p.ten === pc)?.loai;
+  const doHoa = loai === 'do-hoa';
   const chonPc = (
     <label>
       <strong>Phong cách</strong>
       <select value={pc} onChange={(e) => setPc(e.target.value)}>
         {phongCach.map((p) => (
           <option key={p.ten} value={p.ten}>
-            {p.ten}{p.loai === 'do-hoa' ? ' — toàn hình minh họa, không cần footage' : ''}{p.rieng ? ' (thử nghiệm, chỉ có trên máy này)' : ''}
+            {p.ten}{p.loai === 'do-hoa' ? ' — toàn hình minh họa, không cần footage' : ''}{p.loai === 'avatar' ? ' — người nói avatar HeyGen + cảnh trám' : ''}{p.rieng ? ' (thử nghiệm, chỉ có trên máy này)' : ''}
           </option>
         ))}
       </select>
@@ -32,7 +34,9 @@ export function TaoViecForm({ footage, phongCach, daDung, tuDuAn }: {
       {chonPc}
       {doHoa
         ? <TaoDoHoaForm key={pc} phongCach={pc} footage={footage} tuDuAn={tuDuAn} />
-        : <FootageForm footage={footage} phongCach={pc} daDung={daDung} tuDuAn={tuDuAn} />}
+        : loai === 'avatar'
+          ? <TaoAvatarForm key={pc} phongCach={pc} footage={footage} daDung={daDung} tuDuAn={tuDuAn} />
+          : <FootageForm footage={footage} phongCach={pc} daDung={daDung} tuDuAn={tuDuAn} />}
     </div>
   );
 }

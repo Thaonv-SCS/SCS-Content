@@ -268,13 +268,23 @@ const CHAY_LAI_DO_HOA = [
   { tt: 'cho-duyet-dan-y', ten: 'Mở lại (đưa về chờ duyệt kế hoạch cảnh)' },
 ];
 
-export function AdminChayLai({ job, doHoa }: { job: string; doHoa?: boolean }) {
+// Video Avatar: dàn ý = kế hoạch đoạn; "thẻ" = giọng + người nói HeyGen (đoạn đã có clip thì dùng lại) + thẻ
+const CHAY_LAI_AVATAR = [
+  { tt: 'dang-chuan-bi', ten: 'Lập lại kế hoạch đoạn (tốn AI, có thể làm lại HeyGen)' },
+  { tt: 'canh-tram-xong', ten: 'Làm lại giọng + người nói + thẻ (clip đã có thì dùng lại)' },
+  { tt: 'dang-dung', ten: 'Dựng lại (kế hoạch dựng + dựng)' },
+  { tt: 'gop-y', ten: 'Chạy lại bước sửa theo góp ý' },
+  { tt: 'cho-xem-nhap', ten: 'Đưa về chờ xem nháp (phải có bản nháp trước đó)' },
+  { tt: 'cho-duyet-dan-y', ten: 'Mở lại (đưa về cổng 1 — kế hoạch đoạn)' },
+];
+
+export function AdminChayLai({ job, doHoa, avatar }: { job: string; doHoa?: boolean; avatar?: boolean }) {
   const [loi, action, pending] = useActionState(datTrangThai, null);
   return (
     <form action={action} className="inline wrap">
       <input type="hidden" name="job" value={job} />
       <select name="trang_thai" defaultValue="dang-dung" style={{ width: 'auto' }}>
-        {(doHoa ? CHAY_LAI_DO_HOA : CHAY_LAI).map((c) => <option key={c.tt} value={c.tt}>{c.ten}</option>)}
+        {(doHoa ? CHAY_LAI_DO_HOA : avatar ? CHAY_LAI_AVATAR : CHAY_LAI).map((c) => <option key={c.tt} value={c.tt}>{c.ten}</option>)}
       </select>
       <input name="ly_do" placeholder="lý do (không bắt buộc)" style={{ width: 220, marginTop: 0 }} />
       <button type="submit" className="ghost" disabled={pending}>Đặt lại</button>

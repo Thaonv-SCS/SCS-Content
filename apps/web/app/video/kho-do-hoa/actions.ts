@@ -2,7 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { currentUser } from '@/lib/auth';
-import { LoiKho, suaHinh, xoaHinh, xoaTuThe } from '@/lib/kho-do-hoa';
+import { LoiKho, suaHinh, suaLook, xoaHinh, xoaTuThe } from '@/lib/kho-do-hoa';
 
 const s = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
 
@@ -42,4 +42,19 @@ export async function xoaTuTheKho(_: string | null, f: FormData): Promise<string
   const [ai, loi] = await quyen();
   if (loi) return loi;
   return lam(() => xoaTuThe(s(f, 'ten'), ai), '✓ Đã xóa tư thế.');
+}
+
+/** Look người nói (Avatar): sửa tên / mô tả / giày đang cầm, ẩn / hiện. "bo_sua" = quay về mô tả AI. */
+export async function suaLookKho(_: string | null, f: FormData): Promise<string | null> {
+  const [ai, loi] = await quyen();
+  if (loi) return loi;
+  const id = s(f, 'id');
+  const hd = s(f, 'hanh_dong');
+  if (hd === 'an' || hd === 'hien') {
+    return lam(() => suaLook(id, { an: hd === 'an' ? true : null }, ai), hd === 'an' ? '✓ Đã ẩn — máy không chọn look này nữa.' : '✓ Đã hiện lại.');
+  }
+  if (hd === 'bo_sua') return lam(() => suaLook(id, { ten: null, mo_ta: null, cam_giay: null }, ai), '✓ Đã quay về mô tả AI.');
+  if (!s(f, 'ten') || !s(f, 'mo_ta')) return 'Cần tên và mô tả.';
+  return lam(() => suaLook(id, { ten: s(f, 'ten'), mo_ta: s(f, 'mo_ta'), cam_giay: s(f, 'cam_giay') }, ai),
+    '✓ Đã lưu — máy dựng dùng mô tả này từ video sau.');
 }

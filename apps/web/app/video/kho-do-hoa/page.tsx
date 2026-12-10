@@ -1,19 +1,21 @@
 import Link from 'next/link';
 import { requireVideo } from '@/lib/auth';
-import { docKho, LoiKho } from '@/lib/kho-do-hoa';
+import { docKho, docLook, LoiKho } from '@/lib/kho-do-hoa';
+import { TheLook } from './the-look';
 import { TheHinh, TheTuThe } from './the-kho';
 
 /** Kho Đồ họa (Đ4): hình minh họa + nhân vật dùng chung mọi máy dựng (nằm trên GitHub, nhánh kho-do-hoa). */
 export default async function KhoDoHoa({ searchParams }: { searchParams: Promise<{ tab?: string; nhan?: string; q?: string }> }) {
   const me = await requireVideo();
   const sp = await searchParams;
-  const tab = sp.tab === 'nhan-vat' ? 'nhan-vat' : 'hinh';
+  const tab = sp.tab === 'nhan-vat' ? 'nhan-vat' : sp.tab === 'avatar' ? 'avatar' : 'hinh';
   const sua = me.role === 'admin' || me.videoQuyen.includes('lam');
 
   let kho: Awaited<ReturnType<typeof docKho>> | null = null;
+  let look: Awaited<ReturnType<typeof docLook>> | null = null;
   let loi: string | null = null;
   try {
-    kho = await docKho();
+    [kho, look] = await Promise.all([docKho(), tab === 'avatar' ? docLook() : Promise.resolve(null)]);
   } catch (e) {
     loi = e instanceof LoiKho ? e.message : `Lỗi đọc kho: ${(e as Error).message}`;
   }
@@ -38,6 +40,7 @@ export default async function KhoDoHoa({ searchParams }: { searchParams: Promise
       <div className="inline wrap">
         <Link href={link({ tab: 'hinh' })} className={`chip ${tab === 'hinh' ? 'active' : ''}`}>Hình ({kho?.hinh.length ?? '…'})</Link>
         <Link href={link({ tab: 'nhan-vat' })} className={`chip ${tab === 'nhan-vat' ? 'active' : ''}`}>Nhân vật ({kho?.tuThe.length ?? '…'} tư thế)</Link>
+        <Link href={link({ tab: 'avatar' })} className={`chip ${tab === 'avatar' ? 'active' : ''}`}>Avatar (look người nói)</Link>
       </div>
       {loi && <p className="warn">⚠ {loi}</p>}
 
@@ -58,6 +61,21 @@ export default async function KhoDoHoa({ searchParams }: { searchParams: Promise
             {hinh.map((h) => <TheHinh key={h.ten} h={h} sua={sua} />)}
           </div>
           <p className="meta">Chấm hồng = điểm neo (chỗ máy khoanh tròn / chỉ mũi tên). Bấm ảnh để xem bản gốc.</p>
+        </>
+      )}
+
+      {look && tab === 'avatar' && (
+        <>
+          <p className="meta">
+            Look người nói của video phong cách Avatar. <strong>Thêm look mới</strong>: tạo trên web HeyGen (Avatar → thêm look) — máy dựng
+            tự thấy trong khoảng 10 phút, AI xem ảnh và viết mô tả. Look xóa trên HeyGen thì tự biến mất ở đây.
+            Mô tả sai (nhất là <strong>giày trong khung</strong>) thì bấm Sửa — máy chọn look theo mô tả này.
+            {look.capNhat && <> Máy cập nhật lần cuối: {look.capNhat}.</>}
+          </p>
+          {!look.look.length && <p className="muted">Chưa có look nào trên kho (máy dựng có phong cách Avatar chưa đẩy kho lên).</p>}
+          <div className="luoi-hinh">
+            {look.look.map((l) => <TheLook key={l.id} l={l} sua={sua} />)}
+          </div>
         </>
       )}
 

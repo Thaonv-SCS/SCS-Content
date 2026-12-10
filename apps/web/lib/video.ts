@@ -32,8 +32,17 @@ const NHAN_DO_HOA: Partial<Record<TrangThai, string>> = {
   'cho-duyet-the': 'Chờ duyệt hình mới',
 };
 
+/** Video phong cách Avatar: dàn ý = kế hoạch đoạn (cổng 1), bước thẻ = giọng + người nói HeyGen + bộ não làm thẻ. */
+const NHAN_AVATAR: Partial<Record<TrangThai, string>> = {
+  'dang-chuan-bi': 'Máy đang lập kế hoạch đoạn',
+  'cho-duyet-dan-y': 'Chờ duyệt kế hoạch đoạn (cổng 1)',
+  'canh-tram-xong': 'Máy đang làm giọng + người nói HeyGen',
+  'dang-lam-the': 'Máy đang làm giọng + người nói + thẻ',
+};
+
 export const nhanTrangThai = (t: string, loai?: string | null) =>
-  (loai === 'do-hoa' ? NHAN_DO_HOA[t as TrangThai] : undefined) ?? TRANG_THAI[t as TrangThai]?.nhan ?? t;
+  (loai === 'do-hoa' ? NHAN_DO_HOA[t as TrangThai] : loai === 'avatar' ? NHAN_AVATAR[t as TrangThai] : undefined)
+  ?? TRANG_THAI[t as TrangThai]?.nhan ?? t;
 export const mayDangLam = (t: string) => TRANG_THAI[t as TrangThai]?.ai === 'may';
 
 /** Bước của "bộ não" mà mỗi video chọn được mô hình riêng (khớp bảng MO_HINH trong cong-cu/nao.py). */
@@ -95,3 +104,51 @@ export type Footage = { ten: string; o_dau: { may: string; bat: boolean }[]; bat
 
 /** Nút "Tạo cover" gửi chuỗi này vào ô góp ý cover → máy dựng hiểu là "làm cover mới", không phải góp ý. */
 export const TAO_COVER = '@tao-cover';
+
+// ───────────── Phong cách Avatar (A5) ─────────────
+/** Kiểu chữ video Avatar (thong-so.json phu_de_kieu). */
+export const KIEU_CHU_AVATAR = {
+  hop: 'Phụ đề hộp đen chạy theo lời + tiêu đề lớn',
+  chay: 'Phụ đề chạy chữ to (kiểu Cơ bản) + tiêu đề lớn',
+  khong: 'Không phụ đề, chỉ tiêu đề lớn',
+} as const;
+export type KieuChuAvatar = keyof typeof KIEU_CHU_AVATAR;
+
+/** Nguồn lời video Avatar (không có "theo file": giọng luôn do HeyGen đọc). */
+export const NGUON_LOI_AVATAR = {
+  'du-an': 'Kịch bản của Dự án video',
+  'kich-ban': 'Dán kịch bản có sẵn (mỗi đoạn văn = 1 đoạn)',
+  'y-tuong': 'Gõ ý tưởng, AI viết lời',
+} as const;
+export type NguonLoiAvatar = keyof typeof NGUON_LOI_AVATAR;
+
+/** Máy gửi lên ở cổng 1 (sự kiện "doan-avatar"). */
+export type DoanAvatar = {
+  id: string; loai: 'nguoi-noi' | 'tram'; look: string; loi: string; tieu_de: string; tram_du_kien: string;
+  giay: number; da_co: boolean;
+};
+export type LookAvatar = { ten: string; mo_ta: string; cam_giay: string; anh: string };
+export type Cong1Avatar = {
+  doan: DoanAvatar[]; look: Record<string, LookAvatar>; usd_moi_giay: number; tran_usd: number; kieu_chu?: string; ghi_chu?: string;
+};
+/** Chủ shop sửa ở cổng 1: {id đoạn: {look?, loai?, loi?}}. */
+export type SuaAvatar = Record<string, { look?: string; loai?: 'nguoi-noi' | 'tram'; loi?: string }>;
+
+const CHU_MOI_GIAY = 4.3;
+
+/** Ước tính tiền HeyGen nếu duyệt với các chỗ sửa: đoạn người nói đã có clip + không đổi look / lời thì không tốn. */
+export function uocTienAvatar(c: Cong1Avatar, sua: SuaAvatar): { usd: number; giayLam: number; giayNguoiNoi: number; giayTong: number } {
+  let giayLam = 0, giayNguoiNoi = 0, giayTong = 0;
+  for (const d of c.doan) {
+    const x = sua[d.id] ?? {};
+    const loai = x.loai ?? d.loai;
+    const loiMoi = x.loi != null && x.loi.trim() !== d.loi.trim();
+    const giay = loiMoi ? x.loi!.trim().split(/\s+/).length / CHU_MOI_GIAY : d.giay;
+    giayTong += giay;
+    if (loai !== 'nguoi-noi') continue;
+    giayNguoiNoi += giay;
+    const doi = loai !== d.loai || (x.look != null && x.look !== d.look) || loiMoi;
+    if (!d.da_co || doi) giayLam += giay;
+  }
+  return { usd: Math.round(giayLam * c.usd_moi_giay * 100) / 100, giayLam, giayNguoiNoi, giayTong };
+}

@@ -312,3 +312,22 @@ body:has(.thanh-tai) { cursor: progress; }
   color: #ff0050; text-shadow: 0 0 3px #fff, 0 0 3px #fff; pointer-events: none; }
 .nv-bien-the { display: grid; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); gap: 6px; }
 .nv-bien-the img { width: 100%; border-radius: 4px; background: #fff; }
+
+/* Video Avatar — cổng 1 (kế hoạch đoạn) */
+.doan-avatar { display: flex; flex-direction: column; gap: 8px; }
+.doan-avatar-dong { display: flex; gap: 12px; align-items: flex-start; padding: 10px; margin: 0; }
+.doan-avatar-dong.la-tram { background: color-mix(in srgb, var(--border) 35%, transparent); }
+.doan-avatar-dong.da-doi { outline: 2px solid var(--accent); }
+.doan-avatar-trai { flex: 0 0 72px; }
+.doan-avatar-giua { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.doan-avatar-giua textarea { margin-top: 0; }
+.look-nho { width: 72px; height: 128px; padding: 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden;
+  background: var(--surface); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 12px; }
+.look-nho img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.look-nho.tram { cursor: default; color: var(--muted); text-align: center; }
+.luoi-look { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; margin-top: 6px; }
+.look-chon { padding: 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); cursor: pointer;
+  display: flex; flex-direction: column; gap: 4px; font-size: 12px; text-align: left; color: inherit; }
+.look-chon img { width: 100%; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 6px; }
+.look-chon.active { outline: 2px solid var(--accent); }
+figure.mo-di img { opacity: .4; }

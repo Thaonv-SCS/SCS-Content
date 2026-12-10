@@ -4,10 +4,14 @@ import { co, requireVideo } from '@/lib/auth';
 import { TaoTuVideoForm } from '../../dang-bai/kenh-nut';
 import { formatDateTime } from '@/lib/format';
 import { supabaseServer } from '@/lib/supabase';
-import { mayDangLam, NGUON_LOI, nhanTrangThai, TAO_COVER, usd, type NguonLoi } from '@/lib/video';
+import {
+  KIEU_CHU_AVATAR, mayDangLam, NGUON_LOI, NGUON_LOI_AVATAR, nhanTrangThai, TAO_COVER, usd,
+  type Cong1Avatar, type KieuChuAvatar, type NguonLoi, type NguonLoiAvatar,
+} from '@/lib/video';
 import { Markdown } from '../markdown';
 import { TuLamMoi } from '../tu-lam-moi';
 import { AdminChayLai, AdminChuyenMay, BatDau, DuyetDanY, DuyetHinh, DuyetThe, GopYChot, HuyViec, TaoCover, XongCanhTram } from './khung-duyet';
+import { CongAvatar, VeCong1 } from './cong-avatar';
 import { HuongDanCanhTram } from './huong-dan-canh-tram';
 import { TaiCanhTram } from './tai-canh-tram';
 
@@ -16,7 +20,18 @@ type SuKien = { id: number; loai: string; noi_dung: Record<string, any>; nguoi: 
 const NHAN_SU_KIEN: Record<string, string> = {
   'dan-y': '📝 Máy nộp dàn ý', 'the': '🎴 Máy nộp thẻ đồ họa', 'nhap': '🎬 Máy nộp bản nháp', 'duyet': '✓ Duyệt',
   'gop-y': '💬 Góp ý', 'chot': '🏁 Chốt', 'huy': '✕ Hủy', 'loi': '⚠ Lỗi', 'thong-bao': 'ℹ Admin',
+  'doan-avatar': '🧑 Máy nộp kế hoạch đoạn',
 };
+
+/** Ghi chú duyệt cổng 1 video Avatar là JSON → câu ngắn cho bảng lịch sử. */
+function tomTatGhiChu(gc: unknown): string {
+  if (typeof gc !== 'string' || !gc.startsWith('{')) return typeof gc === 'string' ? gc : '';
+  try {
+    const j = JSON.parse(gc) as { sua?: Record<string, unknown>; ghi_chu?: string; uoc_usd?: number };
+    return [j.ghi_chu, j.sua && Object.keys(j.sua).length ? `sửa ${Object.keys(j.sua).length} đoạn` : '',
+      j.uoc_usd != null ? `ước tính HeyGen $${Number(j.uoc_usd).toFixed(2)}` : ''].filter(Boolean).join(' · ');
+  } catch { return gc; }
+}
 
 export default async function VideoChiTiet({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -39,7 +54,9 @@ export default async function VideoChiTiet({ params }: { params: Promise<{ id: s
   const duyet = me.videoQuyen.includes('duyet');
   const admin = me.role === 'admin';
   const doHoa = v.loai === 'do-hoa';
-  const nguon = (v.nguon ?? {}) as { loai_loi?: NguonLoi; noi_dung?: string };
+  const avatar = v.loai === 'avatar';
+  const congAv = cuoi('doan-avatar') as Cong1Avatar | undefined;
+  const nguon = (v.nguon ?? {}) as { loai_loi?: NguonLoi; noi_dung?: string; kieu_chu?: KieuChuAvatar; san_pham?: string };
 
   const kho = supabase.storage.from('video-xem');
   const link = async (p?: string) => (p ? (await kho.createSignedUrl(p, 3600)).data?.signedUrl ?? null : null);
@@ -51,7 +68,7 @@ export default async function VideoChiTiet({ params }: { params: Promise<{ id: s
       ? kho.createSignedUrl(nhap.cover, 3600, { download: `cover-${String(v.ten).replace(/[^\p{L}\p{N}]+/gu, '-')}.jpg` })
         .then((r) => r.data?.signedUrl ?? null)
       : Promise.resolve(null),
-    ['cho-canh-tram', 'cho-tai-len', ...(doHoa ? ['cho-duyet-dan-y', 'cho-duyet-the'] : [])].includes(v.trang_thai) ? kho.list(`${id}/canh-tram`, { limit: 200 }) : Promise.resolve({ data: [] }),
+    ['cho-canh-tram', 'cho-tai-len', ...(doHoa || avatar ? ['cho-duyet-dan-y', 'cho-duyet-the'] : [])].includes(v.trang_thai) ? kho.list(`${id}/canh-tram`, { limit: 200 }) : Promise.resolve({ data: [] }),
   ]);
   // cổng duyệt hình (Đồ họa): link xem từng hình máy vẽ
   type HinhMoi = {
@@ -86,15 +103,17 @@ export default async function VideoChiTiet({ params }: { params: Promise<{ id: s
       </div>
       <p className="meta">
         {v.footage ?? (doHoa ? 'không dùng thư mục' : '')} · phong cách {v.phong_cach}
-        {doHoa && nguon.loai_loi && <> · lời: {NGUON_LOI[nguon.loai_loi] ?? nguon.loai_loi}</>} · tạo bởi {ten.get(v.tao_boi) ?? '—'} lúc {formatDateTime(v.created_at)}
+        {doHoa && nguon.loai_loi && <> · lời: {NGUON_LOI[nguon.loai_loi] ?? nguon.loai_loi}</>}
+        {avatar && nguon.loai_loi && <> · lời: {NGUON_LOI_AVATAR[nguon.loai_loi as NguonLoiAvatar] ?? nguon.loai_loi}
+          {nguon.kieu_chu && <> · chữ: {KIEU_CHU_AVATAR[nguon.kieu_chu] ?? nguon.kieu_chu}</>}{nguon.san_pham && <> · sản phẩm: {nguon.san_pham}</>}</>} · tạo bởi {ten.get(v.tao_boi) ?? '—'} lúc {formatDateTime(v.created_at)}
         {admin && <> · máy <strong>{may?.ten ?? '—'}</strong> · chi phí AI <strong>{usd(tongChiPhi)}</strong></>}
         {v.du_an_id && <> · 🎬 dựng theo kịch bản của <a href={`/du-an/${v.du_an_id}`}>{(v.kich_ban as { du_an?: string } | null)?.du_an ?? 'dự án'}</a></>}
       </p>
       {v.thong_bao && <p className={v.trang_thai === 'loi' ? 'warn' : 'meta'}>{mayDangLam(v.trang_thai) ? '⏳ ' : ''}{v.thong_bao}</p>}
 
       {/* ───── Bước hiện tại ───── */}
-      {doHoa && nguon.noi_dung && (
-        <details className="card"><summary className="meta">{NGUON_LOI[nguon.loai_loi ?? 'y-tuong']}: nội dung đã nhập</summary>
+      {(doHoa || avatar) && nguon.noi_dung && (
+        <details className="card"><summary className="meta">{(avatar ? NGUON_LOI_AVATAR[nguon.loai_loi as NguonLoiAvatar] : NGUON_LOI[nguon.loai_loi ?? 'y-tuong']) ?? nguon.loai_loi}: nội dung đã nhập</summary>
           <pre className="run-log" style={{ whiteSpace: 'pre-wrap' }}>{nguon.noi_dung}</pre>
         </details>
       )}
@@ -138,7 +157,19 @@ export default async function VideoChiTiet({ params }: { params: Promise<{ id: s
         </div>
       )}
 
-      {!doHoa && v.trang_thai === 'cho-duyet-dan-y' && danY && (
+      {avatar && v.trang_thai === 'cho-duyet-dan-y' && congAv && (
+        <div className="card settings wide">
+          <h2 className="md-h">Cổng 1 — kế hoạch đoạn</h2>
+          <CongAvatar job={id} c={congAv} admin={admin} lam={lam || admin} />
+          {lam && (
+            <details className="card"><summary className="meta">🎞 Tải thêm cảnh trám lên (khi không chép được vào thư mục Canh tram trên máy dựng)</summary>
+              <TaiCanhTram job={id} daCo={(canhTram.data ?? []).filter((f) => f.id).map((f) => f.name)} />
+            </details>
+          )}
+        </div>
+      )}
+
+      {!doHoa && !avatar && v.trang_thai === 'cho-duyet-dan-y' && danY && (
         <div className="card settings wide">
           <h2 className="md-h">Dàn ý</h2>
           <Markdown text={danY.dan_y_md ?? ''} />
@@ -207,6 +238,7 @@ export default async function VideoChiTiet({ params }: { params: Promise<{ id: s
                 {co(me, 'dang-bai') && <TaoTuVideoForm video={id} />}
               </div>
             : duyet ? <GopYChot job={id} doHoa={doHoa} /> : <p className="meta">Chờ người duyệt xem.</p>}
+          {avatar && v.trang_thai === 'cho-xem-nhap' && lam && <VeCong1 job={id} />}
         </div>
       )}
 
@@ -216,7 +248,8 @@ export default async function VideoChiTiet({ params }: { params: Promise<{ id: s
           {admin ? (
             <>
               {loi?.chi_tiet && <pre className="run-log">{String(loi.chi_tiet).slice(-1500)}</pre>}
-              <AdminChayLai job={id} doHoa={doHoa} />
+              <AdminChayLai job={id} doHoa={doHoa} avatar={avatar} />
+              {avatar && <VeCong1 job={id} />}
               {!!chuyenDuoc.length && <><span className="meta">Hoặc chuyển sang máy khác có footage này:</span><AdminChuyenMay job={id} may={chuyenDuoc} /></>}
             </>
           ) : <p className="meta">Báo admin xem giúp.</p>}
@@ -232,7 +265,7 @@ export default async function VideoChiTiet({ params }: { params: Promise<{ id: s
       {admin && v.trang_thai !== 'loi' && (
         <details className="card"><summary className="meta">Admin: đặt lại bước / chuyển máy</summary>
           <div className="settings wide">
-            <AdminChayLai job={id} doHoa={doHoa} />
+            <AdminChayLai job={id} doHoa={doHoa} avatar={avatar} />
             {chuyenDuoc.length
               ? <><span className="meta">Chuyển sang máy khác có footage này (làm lại từ dàn ý):</span><AdminChuyenMay job={id} may={chuyenDuoc} /></>
               : <span className="meta">Không máy nào khác {v.footage ? `có thư mục footage "${v.footage}"` : `có phong cách "${v.phong_cach}"`} để chuyển.</span>}
@@ -250,7 +283,7 @@ export default async function VideoChiTiet({ params }: { params: Promise<{ id: s
                 <td className="meta" style={{ whiteSpace: 'nowrap' }}>{formatDateTime(s.created_at)}</td>
                 <td>{NHAN_SU_KIEN[s.loai] ?? s.loai}{s.nguoi ? ` · ${ten.get(s.nguoi) ?? ''}` : ''}</td>
                 <td>
-                  {s.noi_dung?.ghi_chu
+                  {tomTatGhiChu(s.noi_dung?.ghi_chu)
                     || (s.loai === 'gop-y' ? [s.noi_dung?.gop_y, s.noi_dung?.gop_y_cover && (s.noi_dung.gop_y_cover === TAO_COVER ? 'bấm Tạo cover' : `cover: ${s.noi_dung.gop_y_cover}`)].filter(Boolean).join(' · ') : '')
                     || s.noi_dung?.ly_do || (s.loai === 'chot' ? [s.noi_dung.phut != null && `${s.noi_dung.phut} phút`, s.noi_dung.dung_duoc].filter(Boolean).join(' · ') : '')
                     || (s.loai === 'nhap' ? `lần ${s.noi_dung.lan} · ${s.noi_dung.dai}s` : '') || (s.loai === 'thong-bao' ? `${s.noi_dung.admin_dat}: ${s.noi_dung.ly_do}` : '')}

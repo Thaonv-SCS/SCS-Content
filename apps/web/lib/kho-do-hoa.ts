@@ -91,7 +91,7 @@ export async function docKho(): Promise<{ hinh: HinhKho[]; tuThe: TuThe[]; hoSo:
 
 /** Nội dung 1 file trong kho (ảnh nhỏ cho trang Kho). */
 export async function docFile(duong: string): Promise<Response> {
-  if (!/^(_nho\/(kho-hinh|nhan-vat)\/[^/]+\.jpg|(kho-hinh|nhan-vat)\/[^/]+\.png)$/.test(duong)) throw new LoiKho('Đường dẫn không hợp lệ');
+  if (!/^(_nho\/(kho-hinh|nhan-vat)\/[^/]+\.jpg|(kho-hinh|nhan-vat)\/[^/]+\.png|avatar\/anh\/[\w-]+\.jpg)$/.test(duong)) throw new LoiKho('Đường dẫn không hợp lệ');
   return gh(`/repos/${REPO()}/contents/${duong.split('/').map(encodeURIComponent).join('/')}?ref=${NHANH_KHO}`, {
     headers: { Accept: 'application/vnd.github.raw' },
   });
@@ -152,4 +152,44 @@ export async function xoaTuThe(ten: string, ai: string): Promise<void> {
   delete data[ten];
   await ghiFile('nhan-vat/tu-the.json', `${JSON.stringify(data, null, 1)}\n`, sha, `App: ${ai} xóa tư thế ${ten}`);
   for (const f of t.files) await xoaFile(`nhan-vat/${f.ten}`, f.sha, `App: ${ai} xóa tư thế ${ten}`);
+}
+
+// ───────────── Look người nói (phong cách Avatar) ─────────────
+//   avatar/look.json      máy dựng ghi (hỏi HeyGen + AI mô tả), app CHỈ ĐỌC
+//   avatar/sua-tay.json   app ghi phần chủ shop sửa: {<look_id>: {ten?, mo_ta?, cam_giay?, an?}} — đè lên mô tả AI.
+//   Tách 2 file để máy và app không ghi đè nhau khi cùng sửa.
+export interface LookKho {
+  id: string; ten: string; mo_ta: string; cam_giay: string; boi_canh: string; tu_the: string; hop: string[];
+  anh: string; loai: string; an: boolean; tu_sua: boolean; sua: Partial<Record<'ten' | 'mo_ta' | 'cam_giay' | 'an', unknown>>;
+}
+
+export async function docLook(): Promise<{ look: LookKho[]; capNhat: string }> {
+  const [goc, sua] = await Promise.all([docJson('avatar/look.json'), docJson('avatar/sua-tay.json')]);
+  const ds = (goc.data.look ?? {}) as Record<string, Record<string, unknown>>;
+  const st = sua.data as Record<string, Record<string, unknown>>;
+  const look: LookKho[] = Object.entries(ds).map(([id, x]) => {
+    const s2 = st[id] ?? {};
+    const lay = (k: string) => String((k in s2 ? s2[k] : x[k]) ?? '');
+    return {
+      id, ten: lay('ten'), mo_ta: lay('mo_ta'), cam_giay: lay('cam_giay'), boi_canh: String(x.boi_canh ?? ''), tu_the: String(x.tu_the ?? ''),
+      hop: Array.isArray(x.hop) ? (x.hop as string[]) : [], anh: String(x.anh ?? ''), loai: String(x.loai ?? ''),
+      an: Boolean('an' in s2 ? s2.an : x.an), tu_sua: Boolean(x.tu_sua) || ['ten', 'mo_ta', 'cam_giay'].some((k) => k in s2), sua: s2,
+    };
+  });
+  return { look, capNhat: String(goc.data.cap_nhat ?? '') };
+}
+
+/** Sửa 1 look (null = bỏ phần sửa tay của trường đó, quay về mô tả AI). */
+export async function suaLook(id: string, sua: Partial<Record<'ten' | 'mo_ta' | 'cam_giay', string | null>> & { an?: boolean | null }, ai: string): Promise<void> {
+  if (!/^[\w-]+$/.test(id)) throw new LoiKho('Mã look không hợp lệ');
+  const { data, sha } = await docJson('avatar/sua-tay.json');
+  const cu = { ...((data[id] ?? {}) as Record<string, unknown>) };
+  for (const [k, v] of Object.entries(sua)) {
+    if (v === null || v === undefined) delete cu[k];
+    else cu[k] = v;
+  }
+  if (Object.keys(cu).length) data[id] = cu;
+  else delete data[id];
+  await ghiFile('avatar/sua-tay.json', `${JSON.stringify(data, null, 1)}
+`, sha, `App: ${ai} sửa look ${id.slice(0, 8)}`);
 }

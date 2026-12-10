@@ -4,7 +4,10 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { currentUser, type VideoQuyen } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase';
-import { BUOC, NGUON_LOI, TAO_COVER, type NguonLoi } from '@/lib/video';
+import {
+  BUOC, KIEU_CHU_AVATAR, NGUON_LOI, NGUON_LOI_AVATAR, TAO_COVER, uocTienAvatar,
+  type Cong1Avatar, type NguonLoi, type SuaAvatar,
+} from '@/lib/video';
 
 // Mọi thao tác đều gọi hàm video_* trong database — hàm tự kiểm tra quyền (giao diện chỉ là lớp ngoài).
 
@@ -83,6 +86,67 @@ export async function taoVideoDoHoa(f: FormData): Promise<{ loi?: string; id?: s
   if (error) return { loi: /nguon|loai|cho-tai-len|null value/.test(error.message) ? `Chưa chạy migration 0031 (video Đồ họa) trên Supabase. (${error.message})` : error.message };
   revalidatePath('/video');
   return { id: data.id };
+}
+
+/** Tạo video phong cách Avatar: cần thư mục footage có Canh tram (giao cho máy chứa thư mục đó, như Cơ bản). */
+export async function taoVideoAvatar(_: string | null, f: FormData): Promise<string | null> {
+  const denied = await can('lam');
+  if (denied) return denied;
+  const ten = s(f, 'ten');
+  const footage = s(f, 'footage');
+  const loaiLoi = s(f, 'loai_loi');
+  const noiDung = s(f, 'noi_dung');
+  const kieuChu = s(f, 'kieu_chu') || 'hop';
+  if (!ten || !footage) return 'Cần tên video và thư mục footage (có thư mục con Canh tram).';
+  if (!(loaiLoi in NGUON_LOI_AVATAR)) return 'Chọn lời lấy từ đâu.';
+  if (!(kieuChu in KIEU_CHU_AVATAR)) return 'Kiểu chữ không hợp lệ.';
+  if (loaiLoi !== 'du-an' && !noiDung) return loaiLoi === 'kich-ban' ? 'Dán kịch bản vào ô lời.' : 'Gõ ý tưởng vào ô lời.';
+  if (loaiLoi === 'du-an' && !s(f, 'du_an_id')) return 'Video này không tạo từ Dự án video.';
+  const supabase = await supabaseServer();
+  const duAn = loaiLoi === 'du-an' ? await chupDuAn(supabase, s(f, 'du_an_id')) : {};
+  if (typeof duAn === 'string') return duAn;
+  const { data, error } = await supabase.from('video_jobs')
+    .insert({ ten, footage, phong_cach: s(f, 'phong_cach'), hook_goi_y: s(f, 'hook') || null,
+              nguon: { loai_loi: loaiLoi, noi_dung: noiDung, kieu_chu: kieuChu, san_pham: s(f, 'san_pham') || ten }, ...duAn })
+    .select('id').single();
+  if (error) return /loai|avatar/.test(error.message) ? `Chưa chạy migration 0033 (video Avatar) trên Supabase. (${error.message})` : error.message;
+  revalidatePath('/video');
+  redirect(`/video/${data.id}`);
+}
+
+/** Cổng 1 video Avatar. Duyệt = bắt đầu tốn tiền HeyGen → chỉ admin; ước tính quá mức trần thì phải tích đồng ý.
+ *  Tiền tính lại ở máy chủ từ nội dung máy nộp (không tin con số trình duyệt gửi). */
+export async function duyetKeHoachAvatar(_: string | null, f: FormData): Promise<string | null> {
+  const me = await currentUser();
+  if (!me) return 'Chưa đăng nhập.';
+  if (!me.videoQuyen.includes('lam') && me.role !== 'admin') return 'Tài khoản chưa có quyền này.';
+  const job = s(f, 'job');
+  const ghiChu = s(f, 'ghi_chu');
+  let sua: SuaAvatar = {};
+  try { sua = JSON.parse(s(f, 'sua') || '{}'); } catch { return 'Dữ liệu sửa bị hỏng — tải lại trang.'; }
+  if (s(f, 'hanh_dong') === 'lam-lai') {
+    if (!ghiChu) return 'Ghi góp ý (muốn kế hoạch đổi thế nào) trước khi bấm lập lại.';
+    return goiRpc('video_lam_lai_dan_y', { p_job: job, p_ghi_chu: JSON.stringify({ ghi_chu: ghiChu }) }, `/video/${job}`);
+  }
+  if (me.role !== 'admin') return 'Video Avatar: chỉ admin duyệt kế hoạch đoạn (bước này bắt đầu tốn tiền HeyGen).';
+  const supabase = await supabaseServer();
+  const { data: sk } = await supabase.from('video_su_kien').select('noi_dung').eq('job_id', job).eq('loai', 'doan-avatar')
+    .order('id', { ascending: false }).limit(1).maybeSingle();
+  const c = sk?.noi_dung as Cong1Avatar | undefined;
+  if (!c?.doan) return 'Không đọc được kế hoạch đoạn máy nộp.';
+  const uoc = uocTienAvatar(c, sua);
+  const dongY = f.get('dong_y_tien') === 'on';
+  if (uoc.usd > (c.tran_usd ?? 5) && !dongY) return `Ước tính HeyGen $${uoc.usd.toFixed(2)} quá mức trần $${c.tran_usd ?? 5}: tích ô đồng ý rồi mới duyệt.`;
+  return goiRpc('video_duyet_dan_y',
+    { p_job: job, p_ghi_chu: JSON.stringify({ sua, ghi_chu: ghiChu, dong_y_tien: dongY, uoc_usd: uoc.usd }) }, `/video/${job}`);
+}
+
+/** Bản nháp video Avatar → về cổng 1 để sửa lời / đổi look (duyệt lại thì chỉ đoạn đổi mới làm lại HeyGen). */
+export async function veCong1Avatar(_: string | null, f: FormData): Promise<string | null> {
+  const denied = await can('lam');
+  if (denied) return denied;
+  const job = s(f, 'job');
+  return goiRpc('video_avatar_ve_cong_1', { p_job: job, p_ly_do: s(f, 'ly_do') }, `/video/${job}`);
 }
 
 /** Tải file lên xong → giao việc cho máy. */

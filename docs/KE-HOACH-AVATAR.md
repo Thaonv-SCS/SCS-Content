@@ -134,6 +134,13 @@ Muốn thêm hiệu ứng: chủ shop gửi đoạn video mẫu, Claude làm th�
 - Ảnh giày lơ lửng: máy tự tìm ảnh sản phẩm trên web soccerstore.vn rồi tách nền.
 - App: Kho Đồ họa có thêm tab **Hiệu ứng**, chỉ để xem clip mẫu và đọc lúc nào dùng. Muốn chỉ định hiệu ứng thì ghi vào ghi chú lúc tạo video hoặc vào góp ý.
 
+## Engine HeyGen (chốt 2026-12-10)
+
+Đã đo thật cùng 1 câu 4,6 giây: **Avatar IV** 0,036 USD/giây (mặc định), **Avatar 6** ~0,086, **Avatar V** ~0,104. Cả 3 đều ra 1080x1920, 25 hình/giây, mỗi clip ~2 phút.
+- Cổng 1 có ô **Engine HeyGen**. Danh sách engine máy tự hỏi HeyGen, nên HeyGen thêm engine mới thì ô chọn tự có, không cần sửa code. Engine cũ (`engine_bo` trong `thong-so.json`, hiện là `avatar_iii`) không hiện.
+- Engine mới chưa biết giá: tạm ước theo engine đắt nhất. Lần dùng đầu, máy so số dư ví HeyGen trước và sau để đo giá thật, ghi vào kho (`avatar/gia-engine.json`).
+- Đổi engine thì phải làm lại **tất cả** đoạn người nói. Tiền ước tính tự tính lại; quá trần 5 USD thì phải tích đồng ý.
+
 ## Giai đoạn làm
 
 | Giai đoạn | Việc | Ai làm | Xong khi |

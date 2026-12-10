@@ -124,9 +124,11 @@ export async function duyetKeHoachAvatar(_: string | null, f: FormData): Promise
   const ghiChu = s(f, 'ghi_chu');
   let sua: SuaAvatar = {};
   try { sua = JSON.parse(s(f, 'sua') || '{}'); } catch { return 'Dữ liệu sửa bị hỏng — tải lại trang.'; }
+  const engine = s(f, 'engine');
+  if (engine && !/^[\w.-]+$/.test(engine)) return 'Engine không hợp lệ.';
   if (s(f, 'hanh_dong') === 'lam-lai') {
     if (!ghiChu) return 'Ghi góp ý (muốn kế hoạch đổi thế nào) trước khi bấm lập lại.';
-    return goiRpc('video_lam_lai_dan_y', { p_job: job, p_ghi_chu: JSON.stringify({ ghi_chu: ghiChu }) }, `/video/${job}`);
+    return goiRpc('video_lam_lai_dan_y', { p_job: job, p_ghi_chu: JSON.stringify({ ghi_chu: ghiChu, ...(engine ? { engine } : {}) }) }, `/video/${job}`);
   }
   if (me.role !== 'admin') return 'Video Avatar: chỉ admin duyệt kế hoạch đoạn (bước này bắt đầu tốn tiền HeyGen).';
   const supabase = await supabaseServer();
@@ -134,11 +136,12 @@ export async function duyetKeHoachAvatar(_: string | null, f: FormData): Promise
     .order('id', { ascending: false }).limit(1).maybeSingle();
   const c = sk?.noi_dung as Cong1Avatar | undefined;
   if (!c?.doan) return 'Không đọc được kế hoạch đoạn máy nộp.';
-  const uoc = uocTienAvatar(c, sua);
+  if (engine && c.engines && !c.engines.some((e) => e.ma === engine)) return 'Engine này máy không cho chọn — tải lại trang.';
+  const uoc = uocTienAvatar(c, sua, engine || undefined);
   const dongY = f.get('dong_y_tien') === 'on';
   if (uoc.usd > (c.tran_usd ?? 5) && !dongY) return `Ước tính HeyGen $${uoc.usd.toFixed(2)} quá mức trần $${c.tran_usd ?? 5}: tích ô đồng ý rồi mới duyệt.`;
   return goiRpc('video_duyet_dan_y',
-    { p_job: job, p_ghi_chu: JSON.stringify({ sua, ghi_chu: ghiChu, dong_y_tien: dongY, uoc_usd: uoc.usd }) }, `/video/${job}`);
+    { p_job: job, p_ghi_chu: JSON.stringify({ sua, ghi_chu: ghiChu, dong_y_tien: dongY, uoc_usd: uoc.usd, ...(engine && engine !== c.engine ? { engine } : {}) }) }, `/video/${job}`);
 }
 
 /** Bản nháp video Avatar → về cổng 1 để sửa lời / đổi look (duyệt lại thì chỉ đoạn đổi mới làm lại HeyGen). */

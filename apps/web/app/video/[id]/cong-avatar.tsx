@@ -18,10 +18,14 @@ export function CongAvatar({ job, c, admin, lam }: { job: string; c: Cong1Avatar
   const [loi, action, pending] = useActionState(duyetKeHoachAvatar, null);
   const [sua, setSua] = useState<SuaAvatar>({});
   const [moLook, setMoLook] = useState<string | null>(null);
-  const uoc = useMemo(() => uocTienAvatar(c, sua), [c, sua]);
+  const [engine, setEngine] = useState(c.engine ?? '');
+  const uoc = useMemo(() => uocTienAvatar(c, sua, engine || undefined), [c, sua, engine]);
   const tran = c.tran_usd ?? 5;
   const quaTran = uoc.usd > tran;
-  const looks = Object.entries(c.look);
+  const eChon = c.engines?.find((e) => e.ma === engine);
+  const doiEngine = !!c.engine && engine !== c.engine;
+  // chỉ cho chọn look làm được engine đang chọn (look bản cũ chưa có danh sách engine thì coi như được)
+  const looks = Object.entries(c.look).filter(([, l]) => !engine || !l.engine?.length || l.engine.includes(engine));
   const dat = (id: string, x: SuaAvatar[string]) => setSua((s) => {
     const m = { ...s[id], ...x };
     const moi: SuaAvatar = { ...s, [id]: m };
@@ -39,6 +43,21 @@ export function CongAvatar({ job, c, admin, lam }: { job: string; c: Cong1Avatar
     <form action={action} className="settings wide">
       <input type="hidden" name="job" value={job} />
       <input type="hidden" name="sua" value={JSON.stringify(sua)} />
+      <input type="hidden" name="engine" value={engine} />
+      {(c.engines?.length ?? 0) > 1 && (
+        <label className="inline wrap">
+          <strong>Engine HeyGen</strong>
+          <select value={engine} onChange={(e) => setEngine(e.target.value)} disabled={!lam} style={{ width: 'auto', marginTop: 0 }}>
+            {c.engines!.map((e) => (
+              <option key={e.ma} value={e.ma}>
+                {e.ten} — {usd(e.usd_moi_giay)}/giây{e.da_do ? '' : ' (chưa đo giá)'}{e.mac_dinh ? ' · mặc định' : ''}
+              </option>
+            ))}
+          </select>
+          {doiEngine && <span className="warn">Đổi engine: làm lại TẤT CẢ đoạn người nói (clip cũ không dùng lại được).</span>}
+          {eChon && !eChon.da_do && <span className="meta">Engine mới chưa đo giá — tạm ước theo engine đắt nhất; máy tự đo giá thật ở lần dùng đầu.</span>}
+        </label>
+      )}
       <p className="meta">
         {c.doan.length} đoạn · dài ~{Math.round(uoc.giayTong)}s · người nói ~{Math.round(uoc.giayNguoiNoi)}s
         ({Math.round((uoc.giayNguoiNoi / Math.max(uoc.giayTong, 1)) * 100)}%) · bấm ảnh look để đổi, sửa lời ngay trong ô.
@@ -69,7 +88,7 @@ export function CongAvatar({ job, c, admin, lam }: { job: string; c: Cong1Avatar
                   </select>
                   <span className="meta">~{d.giay}s</span>
                   {loai === 'nguoi-noi' && lk && <span className="meta">· {lk.ten}</span>}
-                  {loai === 'nguoi-noi' && d.da_co && !daDoi && <span className="chip">✓ đã có clip, không tốn tiền</span>}
+                  {loai === 'nguoi-noi' && d.da_co && !daDoi && !doiEngine && <span className="chip">✓ đã có clip, không tốn tiền</span>}
                   {daDoi && <button type="button" className="ghost" onClick={() => setSua((s) => { const m = { ...s }; delete m[d.id]; return m; })}>↺ bỏ sửa</button>}
                 </div>
                 <textarea rows={2} value={x.loi ?? d.loi} disabled={!lam} onChange={(e) => dat(d.id, { loi: e.target.value })} />
@@ -94,7 +113,7 @@ export function CongAvatar({ job, c, admin, lam }: { job: string; c: Cong1Avatar
 
       <div className={`verify ${quaTran ? 'warn' : ''}`}>
         <strong>Ước tính tiền HeyGen nếu duyệt: {usd(uoc.usd)}</strong>
-        <span className="meta"> — làm mới {Math.round(uoc.giayLam)}s người nói × {usd(c.usd_moi_giay)}/giây{soSua ? ` · đang sửa ${soSua} đoạn` : ''}. Chưa gồm AI (~$1,5).</span>
+        <span className="meta"> — làm mới {Math.round(uoc.giayLam)}s người nói × {usd(uoc.usdMoiGiay)}/giây{eChon ? ` (${eChon.ten})` : ''}{soSua ? ` · đang sửa ${soSua} đoạn` : ''}. Chưa gồm AI (~$1,5).</span>
         {quaTran && (
           <label className="inline">
             <input type="checkbox" name="dong_y_tien" style={{ width: 'auto' }} />

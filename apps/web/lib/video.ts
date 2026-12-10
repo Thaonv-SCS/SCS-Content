@@ -127,17 +127,24 @@ export type DoanAvatar = {
   id: string; loai: 'nguoi-noi' | 'tram'; look: string; loi: string; tieu_de: string; tram_du_kien: string;
   giay: number; da_co: boolean;
 };
-export type LookAvatar = { ten: string; mo_ta: string; cam_giay: string; anh: string };
+/** engine: các engine HeyGen look này làm được (máy hỏi HeyGen). */
+export type LookAvatar = { ten: string; mo_ta: string; cam_giay: string; anh: string; engine?: string[] };
+/** Engine HeyGen cho chọn ở cổng 1 (máy tự lấy từ HeyGen — có engine mới thì tự hiện). da_do = giá đã đo thật. */
+export type EngineAvatar = { ma: string; ten: string; usd_moi_giay: number; da_do: boolean; mac_dinh: boolean };
 export type Cong1Avatar = {
   doan: DoanAvatar[]; look: Record<string, LookAvatar>; usd_moi_giay: number; tran_usd: number; kieu_chu?: string; ghi_chu?: string;
+  engine?: string; engines?: EngineAvatar[];
 };
 /** Chủ shop sửa ở cổng 1: {id đoạn: {look?, loai?, loi?}}. */
 export type SuaAvatar = Record<string, { look?: string; loai?: 'nguoi-noi' | 'tram'; loi?: string }>;
 
 const CHU_MOI_GIAY = 4.3;
 
-/** Ước tính tiền HeyGen nếu duyệt với các chỗ sửa: đoạn người nói đã có clip + không đổi look / lời thì không tốn. */
-export function uocTienAvatar(c: Cong1Avatar, sua: SuaAvatar): { usd: number; giayLam: number; giayNguoiNoi: number; giayTong: number } {
+/** Ước tính tiền HeyGen nếu duyệt với các chỗ sửa: đoạn người nói đã có clip + không đổi look / lời thì không tốn.
+ *  Đổi engine → làm lại MỌI đoạn người nói, tính theo giá engine mới. */
+export function uocTienAvatar(c: Cong1Avatar, sua: SuaAvatar, engine?: string): { usd: number; giayLam: number; giayNguoiNoi: number; giayTong: number; usdMoiGiay: number } {
+  const doiEngine = !!engine && !!c.engine && engine !== c.engine;
+  const usdMoiGiay = (engine && c.engines?.find((e) => e.ma === engine)?.usd_moi_giay) || c.usd_moi_giay;
   let giayLam = 0, giayNguoiNoi = 0, giayTong = 0;
   for (const d of c.doan) {
     const x = sua[d.id] ?? {};
@@ -148,7 +155,7 @@ export function uocTienAvatar(c: Cong1Avatar, sua: SuaAvatar): { usd: number; gi
     if (loai !== 'nguoi-noi') continue;
     giayNguoiNoi += giay;
     const doi = loai !== d.loai || (x.look != null && x.look !== d.look) || loiMoi;
-    if (!d.da_co || doi) giayLam += giay;
+    if (!d.da_co || doi || doiEngine) giayLam += giay;
   }
-  return { usd: Math.round(giayLam * c.usd_moi_giay * 100) / 100, giayLam, giayNguoiNoi, giayTong };
+  return { usd: Math.round(giayLam * usdMoiGiay * 100) / 100, giayLam, giayNguoiNoi, giayTong, usdMoiGiay };
 }

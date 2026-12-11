@@ -28,7 +28,7 @@ export async function suaHinhKho(_: string | null, f: FormData): Promise<string 
   const [ai, loi] = await quyen();
   if (loi) return loi;
   const nhan = s(f, 'nhan').split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
-  return lam(() => suaHinh(s(f, 'ten'), { mo_ta: s(f, 'mo_ta'), nhan, san_pham: s(f, 'san_pham') }, ai),
+  return lam(() => suaHinh(s(f, 'ten'), { mo_ta: s(f, 'mo_ta'), dung_khi: s(f, 'dung_khi'), nhan, san_pham: s(f, 'san_pham') }, ai),
     '✓ Đã lưu — máy dựng nhận trong ~10 phút.');
 }
 

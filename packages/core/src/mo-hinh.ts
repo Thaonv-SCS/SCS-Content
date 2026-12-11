@@ -68,3 +68,47 @@ export function moHinhCho(ma: string, caiDat: unknown, ghiDe?: unknown): CauHinh
 }
 
 export const tenMoHinh = (ma: string) => DS_MO_HINH.find((m) => m.ma === ma)?.ten.split(' (')[0] ?? ma;
+
+// ───────────── Mô hình VẼ HÌNH (phong cách Đồ họa) — chủ shop chốt 2026-12-11 ─────────────
+// Lưu chung trong settings.mo_hinh_ai, mục "_ve" (nhân viên đọc được qua hàm mo_hinh_ai(), không cần migration):
+//   { hinh: "<hãng>:<model>", nhan_vat: ..., sua: ..., chat_luong: "low|medium|high" }
+// Lúc tạo video, app chép mục này vào video_jobs.mo_hinh._ve → máy dựng đọc (cong-cu/nao-do-hoa.py → mo_hinh_ve).
+
+export const DS_MO_HINH_VE: { ma: string; ten: string; gia: string }[] = [
+  { ma: 'gemini:gemini-3.1-flash-image', ten: 'Gemini Flash Image (Google)', gia: '~$0,07/hình' },
+  { ma: 'gemini:gemini-3-pro-image', ten: 'Gemini Pro Image (Google)', gia: '~$0,15/hình' },
+  { ma: 'openai:gpt-image-2', ten: 'GPT Image 2 (OpenAI)', gia: 'thấp ~$0,006 · vừa ~$0,05 · cao ~$0,21' },
+  { ma: 'openai:gpt-image-2.6-flare', ten: 'GPT Image 2.6 Flare (OpenAI, mới nhất)', gia: 'tính theo token, chưa đo' },
+  { ma: 'openai:gpt-image-1.5', ten: 'GPT Image 1.5 (OpenAI, giữ sát ảnh mẫu)', gia: 'tính theo token, chưa đo' },
+  { ma: 'openai:gpt-image-1-mini', ten: 'GPT Image 1 Mini (OpenAI, rẻ)', gia: 'tính theo token, chưa đo' },
+  { ma: 'seedream', ten: 'Seedream (ByteDance / BytePlus) — ghi mã mô hình bên dưới', gia: '~$0,03–0,045/hình' },
+];
+
+export const VIEC_VE: { ma: 'hinh' | 'nhan_vat' | 'sua'; ten: string; ghiChu: string; macDinh: string }[] = [
+  { ma: 'hinh', ten: 'Vẽ hình minh họa', ghiChu: 'giày, đế, chi tiết… cho từng trang', macDinh: 'gemini:gemini-3.1-flash-image' },
+  { ma: 'nhan_vat', ten: 'Vẽ tư thế nhân vật mới', ghiChu: 'phải giống hồ sơ nhân vật', macDinh: 'gemini:gemini-3.1-flash-image' },
+  { ma: 'sua', ten: 'Sửa 1 chi tiết / biểu cảm nhân vật', ghiChu: 'phải giữ khớp từng điểm ảnh — Gemini làm tốt nhất', macDinh: 'gemini:gemini-3.1-flash-image' },
+];
+
+export const DS_CHAT_LUONG_VE = [
+  { ma: 'low', ten: 'thấp (rẻ nhất)' },
+  { ma: 'medium', ten: 'vừa' },
+  { ma: 'high', ten: 'cao (đắt)' },
+] as const;
+
+export interface CauHinhVe { hinh: string; nhan_vat: string; sua: string; chat_luong: string; seedream_model: string }
+
+/** Cấu hình vẽ hình hiện tại (Cài đặt → mặc định). Chọn "seedream" thì ghép mã mô hình chủ shop ghi. */
+export function moHinhVe(caiDat: unknown): CauHinhVe {
+  const ve = ((caiDat && typeof caiDat === 'object' ? (caiDat as Record<string, unknown>)._ve : null) ?? {}) as Record<string, unknown>;
+  const lay = (k: 'hinh' | 'nhan_vat' | 'sua') => {
+    const v = typeof ve[k] === 'string' ? (ve[k] as string) : '';
+    return v && (DS_MO_HINH_VE.some((m) => m.ma === v) || v.startsWith('seedream:')) ? v : VIEC_VE.find((x) => x.ma === k)!.macDinh;
+  };
+  const cl = String(ve.chat_luong ?? 'medium');
+  return {
+    hinh: lay('hinh'), nhan_vat: lay('nhan_vat'), sua: lay('sua'),
+    chat_luong: DS_CHAT_LUONG_VE.some((c) => c.ma === cl) ? cl : 'medium',
+    seedream_model: String(ve.seedream_model ?? ''),
+  };
+}

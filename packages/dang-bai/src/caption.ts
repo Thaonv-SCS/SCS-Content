@@ -69,7 +69,7 @@ export async function vietCaption(db: SupabaseClient, id: string, yeuCau = ''): 
     });
     const caption = res.content.filter((b): b is Anthropic.TextBlock => b.type === 'text').map((b) => b.text).join('').trim();
     if (!caption) throw new Error('AI không trả về caption — thử lại.');
-    await db.from('dang_bai').update({ caption, updated_at: new Date().toISOString() }).eq('id', id);
+    await db.from('dang_bai').update({ caption, caption_ai: true, updated_at: new Date().toISOString() }).eq('id', id);
   } catch (e) {
     await db.from('dang_bai').update({ loi: `Viết caption lỗi: ${(e as Error).message}`.slice(0, 500) }).eq('id', id);
   } finally {

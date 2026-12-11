@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { moHinhVe } from '@app/core';
 import { currentUser, type VideoQuyen } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase';
 import {
@@ -79,8 +80,10 @@ export async function taoVideoDoHoa(f: FormData): Promise<{ loi?: string; id?: s
   const supabase = await supabaseServer();
   const duAn = loaiLoi === 'du-an' ? await chupDuAn(supabase, s(f, 'du_an_id')) : {};
   if (typeof duAn === 'string') return { loi: duAn };
+  // mô hình vẽ hình chọn ở Cài đặt → đi theo video (máy dựng đọc nao.json mo_hinh._ve) — chủ shop chốt 2026-12-11
+  const { data: cd } = await supabase.rpc('mo_hinh_ai');
   const { data, error } = await supabase.from('video_jobs')
-    .insert({ ten, footage, phong_cach: s(f, 'phong_cach'), nguon: { loai_loi: loaiLoi, noi_dung: noiDung },
+    .insert({ ten, footage, phong_cach: s(f, 'phong_cach'), nguon: { loai_loi: loaiLoi, noi_dung: noiDung }, mo_hinh: { _ve: moHinhVe(cd) },
               trang_thai: soFile ? 'cho-tai-len' : 'moi', ...duAn })
     .select('id').single();
   if (error) return { loi: /nguon|loai|cho-tai-len|null value/.test(error.message) ? `Chưa chạy migration 0031 (video Đồ họa) trên Supabase. (${error.message})` : error.message };

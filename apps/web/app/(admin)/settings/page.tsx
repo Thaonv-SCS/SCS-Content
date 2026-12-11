@@ -6,6 +6,7 @@ import { saveSettings } from './actions';
 import { RunPanel } from './run-panel';
 import { CostReport, KY, type Ky } from './cost-report';
 import { MoHinhAI } from './mo-hinh';
+import { MoHinhVe } from './mo-hinh-ve';
 
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ ky?: string }> }) {
   await requireAdmin();
@@ -85,6 +86,9 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
       <h2 id="mo-hinh">Mô hình AI</h2>
       <MoHinhAI supabase={supabase} caiDat={rows?.find((r) => r.key === 'mo_hinh_ai')?.value ?? null} />
+
+      <h2 id="mo-hinh-ve">Mô hình vẽ hình</h2>
+      <MoHinhVe caiDat={rows?.find((r) => r.key === 'mo_hinh_ai')?.value ?? null} />
 
       <h2>Chi phí AI</h2>
       <CostReport supabase={supabase} ky={ky} />

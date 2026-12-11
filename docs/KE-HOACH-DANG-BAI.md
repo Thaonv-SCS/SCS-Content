@@ -54,3 +54,9 @@ bằng trang **Đăng bài** trong app: một chỗ quản lý bài đăng, lị
   → Hàng chờ có thể tạo bài **nháp trên Buffer ngay** (video tải sẵn, không tốn chỗ), tới lượt thì `editPost` sang lên lịch.
 - Số liệu đọc được bằng khóa cá nhân: views, reach, reactions, comments, shares, saves, engagementRate,
   **totalTimeWatched, averageTimeWatched** (IG, TikTok); Facebook ít chỉ số hơn. Có `externalLink` (link bài đã đăng).
+
+## Bỏ bước duyệt khi caption tự viết (chốt 2026-12-11)
+- Caption **tự viết**: form tạo bài có nút **"📅 Tạo & lên lịch"**. Bấm một lần là app tạo bài rồi lên lịch đúng giờ đã chọn. Bài đang soạn thì bấm **"📅 Lên lịch đăng"**.
+- Caption **do AI viết** (nút "Viết caption bằng AI"): vẫn phải đọc lại rồi bấm **"✓ Duyệt caption AI & lên lịch"**.
+- Không phải đăng ngay: bài vẫn lên lịch theo giờ chọn, và giờ đăng vẫn phải sau bây giờ ít nhất 30 phút.
+- Cột `dang_bai.caption_ai` (migration 0034) đánh dấu caption do AI viết.

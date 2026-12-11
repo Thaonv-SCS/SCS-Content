@@ -3,7 +3,7 @@
 import { kiemAdmin } from '@/lib/auth';
 
 import { revalidatePath } from 'next/cache';
-import { DS_MO_HINH, DS_SUY_NGHI, VIEC_AI, type CauHinhMoHinh, type MucSuyNghi } from '@app/core';
+import { DS_MO_HINH, DS_MO_HINH_VE, DS_SUY_NGHI, VIEC_AI, VIEC_VE, type CauHinhMoHinh, type MucSuyNghi } from '@app/core';
 import { supabaseServer } from '@/lib/supabase';
 
 export async function saveSettings(form: FormData) {
@@ -30,7 +30,26 @@ export async function luuMoHinh(form: FormData) {
     if (DS_MO_HINH.some((m) => m.ma === model) && DS_SUY_NGHI.some((s) => s.ma === effort)) value[v.ma] = { model, effort };
   }
   const supabase = await supabaseServer();
-  await supabase.from('settings').upsert({ key: 'mo_hinh_ai', value, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+  // giữ mục "_ve" (mô hình vẽ hình — form riêng bên dưới)
+  const { data: cu } = await supabase.from('settings').select('value').eq('key', 'mo_hinh_ai').maybeSingle();
+  const ve = (cu?.value as Record<string, unknown> | null)?._ve;
+  await supabase.from('settings').upsert({ key: 'mo_hinh_ai', value: { ...value, ...(ve ? { _ve: ve } : {}) }, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+  revalidatePath('/settings');
+}
+
+/** Cài đặt → Mô hình vẽ hình (Đồ họa): lưu vào settings.mo_hinh_ai._ve (chủ shop chốt 2026-12-11). */
+export async function luuMoHinhVe(form: FormData) {
+  if (await kiemAdmin()) return;
+  const seedream = String(form.get('seedream_model') ?? '').trim();
+  const ve: Record<string, string> = { chat_luong: String(form.get('chat_luong') ?? 'medium'), seedream_model: seedream };
+  for (const v of VIEC_VE) {
+    let m = String(form.get(`ve_${v.ma}`) ?? '');
+    if (m === 'seedream') m = /^[\w.-]+$/.test(seedream) ? `seedream:${seedream}` : v.macDinh;   // chưa ghi mã Seedream → giữ mặc định
+    if (DS_MO_HINH_VE.some((x) => x.ma === m) || m.startsWith('seedream:')) ve[v.ma] = m;
+  }
+  const supabase = await supabaseServer();
+  const { data: cu } = await supabase.from('settings').select('value').eq('key', 'mo_hinh_ai').maybeSingle();
+  await supabase.from('settings').upsert({ key: 'mo_hinh_ai', value: { ...((cu?.value as object | null) ?? {}), _ve: ve }, updated_at: new Date().toISOString() }, { onConflict: 'key' });
   revalidatePath('/settings');
 }
 

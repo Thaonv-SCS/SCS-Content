@@ -13,7 +13,7 @@ type Bai = { id: string; ten: string; trang_thai: string; gio_dang: string | nul
 const kenhHien = (b: Bai): Kenh[] =>
   b.dang_bai_kenh.length ? b.dang_bai_kenh
     : (b.kenh ?? []).map((k) => ({ id: k, kenh: k, trang_thai: 'soan', gio_dang: null, tre: false, loi: null, link: null }));
-const tenTT = (t: string) => (t === 'soan' ? 'Đang soạn (chưa duyệt)' : trangThaiKenh(t).ten);
+const tenTT = (t: string) => (t === 'soan' ? 'Đang soạn (chưa lên lịch)' : trangThaiKenh(t).ten);
 
 function TheBai({ b, gio = true }: { b: Bai; gio?: boolean }) {
   const ks = [...kenhHien(b)].sort((x, y) => x.kenh.localeCompare(y.kenh));
@@ -125,7 +125,7 @@ export default async function DangBai({ searchParams }: { searchParams: Promise<
               <strong className="lich-gio">{b.gio_dang ? gioPhutVN(b.gio_dang) : ''}</strong>
               <div>
                 <Link href={`/dang-bai/${b.id}`}><strong>{b.ten}</strong></Link>
-                {b.trang_thai === 'soan' && <><span className="meta"> · đang soạn (chưa duyệt) </span><XoaBaiForm id={b.id} gon /></>}
+                {b.trang_thai === 'soan' && <><span className="meta"> · đang soạn (chưa lên lịch) </span><XoaBaiForm id={b.id} gon /></>}
                 {b.loi && <div className="warn">{b.loi}</div>}
                 <div className="inline wrap">
                   {[...kenhHien(b)].sort((x, y) => x.kenh.localeCompare(y.kenh)).map((k) => (

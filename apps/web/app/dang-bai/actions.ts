@@ -97,7 +97,9 @@ export async function taoBaiTay(_: string | null, f: FormData): Promise<string |
   const supabase = await supabaseServer();
   const { data, error } = await supabase.from('dang_bai').insert({ ...d, nguon: 'tay' }).select('id').single();
   if (error) return `Lỗi lưu: ${error.message}`;
-  redirect(`/dang-bai/${data.id}`);
+  // caption tự viết: "Tạo & lên lịch" = tạo + duyệt luôn (chủ shop chốt 2026-12-11) — chưa đủ thông tin thì bài vẫn được tạo, báo thiếu gì
+  const kq = f.get('hanh_dong') === 'len-lich' ? await duyet(data.id) : null;
+  redirect(`/dang-bai/${data.id}${kq ? `?kq=${encodeURIComponent(kq)}` : ''}`);
 }
 
 /** Từ video đã chốt ở Video editor: điền sẵn tên; mở bài đã có nếu video này đã tạo bài. */
@@ -165,7 +167,7 @@ async function duyet(id: string): Promise<string | null> {
   await supabase.from('dang_bai').update({ trang_thai: 'da-duyet', duyet_boi: user?.id, duyet_luc: new Date().toISOString(), loi: null }).eq('id', id);
   const loi = await giaoViec('chuan-bi', id);
   revalidatePath('/dang-bai', 'layout');
-  return loi ?? '✓ Đã duyệt — đang tải video lên Buffer (1–3 phút), tới giờ app tự lên lịch.';
+  return loi ?? '✓ Đã lên lịch — đang tải video lên Buffer (1–3 phút), tới giờ app tự đăng.';
 }
 
 export async function vietCaptionAI(_: string | null, f: FormData): Promise<string | null> {
@@ -194,7 +196,7 @@ export async function rutVeSua(_: string | null, f: FormData): Promise<string | 
   if (loi.length) return `Không gỡ được trên Buffer: ${loi.join('; ')}`;
   await supabase.from('dang_bai').update({ trang_thai: 'soan', loi: null }).eq('id', id);
   revalidatePath('/dang-bai', 'layout');
-  return '✓ Đã rút về — sửa xong bấm Duyệt lại.';
+  return '✓ Đã rút về — sửa xong bấm Lên lịch lại.';
 }
 
 /** Bài đã duyệt (chưa đăng kênh nào): đổi giờ đăng, không cần rút về. */

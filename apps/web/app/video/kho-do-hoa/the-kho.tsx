@@ -12,7 +12,7 @@ function KetQua({ loi, pending }: { loi: string | null; pending: boolean }) {
 }
 
 export interface HinhThe {
-  ten: string; mo_ta: string; nhan: string[]; san_pham: string; neo: Record<string, [number, number]>;
+  ten: string; mo_ta: string; dung_khi: string; nhan: string[]; san_pham: string; neo: Record<string, [number, number]>;
   nguon: string; ngay: string; sha_json: string | null; sha_png: string;
 }
 
@@ -34,6 +34,7 @@ export function TheHinh({ h, sua }: { h: HinhThe; sua: boolean }) {
       <figcaption>
         <strong>{h.ten}</strong>
         {h.mo_ta && <div className="meta">{h.mo_ta}</div>}
+        {h.dung_khi && <div className="meta">🎯 Dùng khi: {h.dung_khi}</div>}
         <div className="inline wrap">
           {h.nhan.map((n) => <span key={n} className="chip">{n}</span>)}
           {h.san_pham && <span className="chip">🛒 {h.san_pham}</span>}
@@ -47,6 +48,8 @@ export function TheHinh({ h, sua }: { h: HinhThe; sua: boolean }) {
           <form action={actSua} className="settings">
             <input type="hidden" name="ten" value={h.ten} />
             <label>Mô tả<textarea name="mo_ta" rows={2} defaultValue={h.mo_ta} /></label>
+            <label>Dùng khi (AI đọc để chọn hình cho video sau)<textarea name="dung_khi" rows={2} defaultValue={h.dung_khi}
+              placeholder="vd: nói về giày nhẹ, tốc độ; so sánh giày nhẹ với giày nặng" /></label>
             <label>Nhãn (cách nhau bằng dấu phẩy)<input name="nhan" defaultValue={h.nhan.join(', ')} /></label>
             <label>Sản phẩm<input name="san_pham" defaultValue={h.san_pham} /></label>
             <div className="inline wrap">

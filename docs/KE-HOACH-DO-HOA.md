@@ -161,3 +161,16 @@ Máy dựng mất khoảng 3–6 phút mỗi video, chưa tính thời gian duy�
    - Chi phí ở bảng trên tính cho video 30–45 giây. Video 60 giây tốn khoảng gấp 1,3–1,5 lần.
 5. **Clone giọng**: làm sau. Tạm dùng giọng số 4 (Huy Le).
 6. **Màn kết**: giữ như bản thử (nền đen, logo, "GIÀY BÓNG ĐÁ CHÍNH HÃNG").
+
+## Hình tự vẽ + mô hình vẽ (chốt 2026-12-11)
+- **Hình chủ shop tự vẽ** (góp ý "dùng nguyên file X"): máy dùng thẳng file, không vẽ. Khi chuyển sang bước dựng, hình được cất vào kho như hình AI vẽ.
+  - Lúc nhận hình, AI **nhìn hình** rồi viết mô tả, nhãn và dòng **"dùng khi"** (~0,01 USD/hình) để video sau chọn đúng ngữ cảnh.
+  - Trang Kho có ô **"Dùng khi"** để chủ shop sửa tay.
+- Góp ý nhắc tên file mà máy không tìm thấy trong thư mục Footage của video thì máy **dừng và báo rõ**, không tự vẽ thay.
+  - Lỗi 2026-12-11: file nằm nhầm thư mục, máy tự vẽ lại hết, mất ~2 USD.
+- **Mô hình vẽ** chọn ở Cài đặt → Mô hình vẽ hình, riêng cho từng việc: vẽ hình minh họa, vẽ tư thế nhân vật, sửa chi tiết / biểu cảm.
+  - Có: Gemini Flash / Pro, GPT Image (2, 2.6 Flare, 1.5, 1 Mini) và Seedream (ghi mã mô hình BytePlus).
+  - Khóa trong `.env` máy dựng: `GEMINI_API_KEY`, `OPENAI_API_KEY`, `ARK_API_KEY`.
+  - Cấu hình nằm trong `settings.mo_hinh_ai._ve`, chép vào video lúc tạo. Áp cho video Đồ họa tạo sau khi lưu.
+  - GPT Image và Seedream đã viết code nhưng **chưa thử thật** (chưa có khóa).
+  - Tài liệu Seedream của BytePlus không đọc được tự động, nên code theo mẫu API chuẩn (`/api/v3/images/generations`); lần đầu dùng có thể phải chỉnh.

@@ -17,8 +17,9 @@ type Kenh = {
 const so = (v: number | undefined, ma: string) =>
   v == null ? '—' : ma === 'engagementRate' ? `${Number(v).toFixed(1)}%` : Math.round(Number(v)).toLocaleString('vi-VN');
 
-export default async function BaiDang({ params }: { params: Promise<{ id: string }> }) {
+export default async function BaiDang({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ kq?: string }> }) {
   const { id } = await params;
+  const { kq } = await searchParams;
   await requireQuyen('dang-bai');
   const supabase = await supabaseServer();
   const { data: b } = await supabase.from('dang_bai').select('*, dang_bai_kenh(*)').eq('id', id).maybeSingle();
@@ -111,11 +112,13 @@ export default async function BaiDang({ params }: { params: Promise<{ id: string
         </div>
       )}
 
+      {kq && <p className={kq.startsWith('✓') ? 'on' : 'warn'}>{kq.startsWith('✓') ? kq : `Đã tạo bài nhưng chưa lên lịch được: ${kq}`}</p>}
       <FormBai
         fileChot={fileChot}
         bai={{
           id: b.id, ten: b.ten, nguon: b.nguon, link_drive: b.link_drive, san_pham: b.san_pham, ghi_chu: b.ghi_chu,
           caption: b.caption ?? '', tieu_de: b.tieu_de ?? null, kenh: b.kenh ?? [], gio_dang: b.gio_dang, trang_thai: b.trang_thai, dang_chay: b.viec === 'dang-chay', da_dang: daDang,
+          caption_ai: !!b.caption_ai,
         }}
       />
 

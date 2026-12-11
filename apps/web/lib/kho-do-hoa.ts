@@ -34,6 +34,8 @@ async function gh(duong: string, init: RequestInit = {}): Promise<Response> {
 export interface HinhKho {
   ten: string;
   mo_ta: string;
+  /** hình hợp ngữ cảnh nào — AI các video sau đọc để dùng lại đúng chỗ */
+  dung_khi: string;
   nhan: string[];
   san_pham: string;
   neo: Record<string, [number, number]>;
@@ -72,7 +74,7 @@ export async function docKho(): Promise<{ hinh: HinhKho[]; tuThe: TuThe[]; hoSo:
     let m: Partial<HinhKho> = {};
     try { m = JSON.parse(mj?.object?.text ?? '{}'); } catch { /* json hỏng: hiện tên thôi */ }
     return {
-      ten: t, mo_ta: m.mo_ta ?? '', nhan: Array.isArray(m.nhan) ? m.nhan : [], san_pham: m.san_pham ?? '',
+      ten: t, mo_ta: m.mo_ta ?? '', dung_khi: m.dung_khi ?? '', nhan: Array.isArray(m.nhan) ? m.nhan : [], san_pham: m.san_pham ?? '',
       neo: (m.neo ?? {}) as HinhKho['neo'], nguon: m.nguon ?? '', ngay: m.ngay ?? '', sha_json: mj?.oid ?? null, sha_png: e.oid,
     };
   });
@@ -129,10 +131,10 @@ async function docJson(duong: string): Promise<{ data: Record<string, unknown>; 
 const TEN_HOP_LE = /^[\w.-]+$/;
 
 /** Sửa mô tả / nhãn / sản phẩm của 1 hình (giữ nguyên các thông tin khác như điểm neo, kích thước). */
-export async function suaHinh(ten: string, sua: { mo_ta: string; nhan: string[]; san_pham: string }, ai: string): Promise<void> {
+export async function suaHinh(ten: string, sua: { mo_ta: string; dung_khi: string; nhan: string[]; san_pham: string }, ai: string): Promise<void> {
   if (!TEN_HOP_LE.test(ten)) throw new LoiKho('Tên hình không hợp lệ');
   const { data, sha } = await docJson(`kho-hinh/${ten}.json`);
-  const moi = { ...data, ten, mo_ta: sua.mo_ta, nhan: sua.nhan, san_pham: sua.san_pham };
+  const moi = { ...data, ten, mo_ta: sua.mo_ta, dung_khi: sua.dung_khi, nhan: sua.nhan, san_pham: sua.san_pham };
   await ghiFile(`kho-hinh/${ten}.json`, `${JSON.stringify(moi, null, 1)}\n`, sha, `App: ${ai} sửa thông tin hình ${ten}`);
 }
 

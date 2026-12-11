@@ -33,6 +33,8 @@ export interface BaiForm {
   dang_chay: boolean;
   /** có kênh đã đăng → không rút về / hủy được nữa */
   da_dang?: boolean;
+  /** caption do AI viết → phải duyệt; tự viết → bấm "Lên lịch" là xong (chủ shop chốt 2026-12-11) */
+  caption_ai?: boolean;
 }
 
 /** Giờ sớm nhất được chọn: bây giờ + 30 phút (tính ở trình duyệt sau khi tải trang). */
@@ -164,9 +166,12 @@ export function FormBai({ bai, fileChot }: { bai: BaiForm; fileChot?: string | n
       </fieldset>
       {!khoa ? (
         <div className="actions">
-          <button type="submit" name="hanh_dong" value="luu" className="ghost" disabled={ban}>Lưu nháp</button>
-          {bai.id && <button type="submit" name="hanh_dong" value="duyet" disabled={ban}>✓ Duyệt &amp; đưa vào hàng chờ</button>}
-          {!bai.id && <button type="submit" disabled={ban}>Tạo bài đăng</button>}
+          <button type="submit" name="hanh_dong" value="luu" className="ghost" disabled={ban}>{bai.id ? 'Lưu nháp' : 'Tạo bài (lưu nháp)'}</button>
+          {bai.id && (bai.caption_ai
+            ? <button type="submit" name="hanh_dong" value="duyet" disabled={ban}>✓ Duyệt caption AI &amp; lên lịch</button>
+            : <button type="submit" name="hanh_dong" value="duyet" disabled={ban}>📅 Lên lịch đăng</button>)}
+          {!bai.id && <button type="submit" name="hanh_dong" value="len-lich" disabled={ban}>📅 Tạo &amp; lên lịch</button>}
+          {bai.id && bai.caption_ai && <span className="meta">Caption do AI viết — đọc lại trước khi duyệt.</span>}
           <KetQua loi={loiLuu} pending={dangLuu} />
         </div>
       ) : (

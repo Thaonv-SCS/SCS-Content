@@ -60,3 +60,12 @@ bằng trang **Đăng bài** trong app: một chỗ quản lý bài đăng, lị
 - Caption **do AI viết** (nút "Viết caption bằng AI"): vẫn phải đọc lại rồi bấm **"✓ Duyệt caption AI & lên lịch"**.
 - Không phải đăng ngay: bài vẫn lên lịch theo giờ chọn, và giờ đăng vẫn phải sau bây giờ ít nhất 30 phút.
 - Cột `dang_bai.caption_ai` (migration 0034) đánh dấu caption do AI viết.
+
+## Lịch hiện cả bài đăng tay (chốt 2026-12-14)
+- Buffer tự chép về mọi bài trên 3 kênh, kể cả bài đăng tay thẳng trên Facebook / TikTok / Instagram (`via: network`). Lịch tuần / ngày lấy thêm những bài này qua `baiTrongKhoang()` (`packages/dang-bai/src/buffer.ts`). Không cần migration.
+- Bài app đã biết (khớp `dang_bai_kenh.buffer_post_id`) thì không hiện lại. Bài ngoài app hiện thẻ viền chấm, nền nhạt. Cùng caption, cùng ngày, cách nhau dưới 90 phút thì gộp 1 thẻ (ví dụ đăng tay FB + IG).
+- Thẻ ghi loại bài: 🎬 video/reel, 🖼 ảnh, 🖼×n nhiều ảnh, 📝 chữ. Bấm chip là mở bài trên nền tảng.
+- Không hiện **story**: story Facebook phần lớn là reel tự chia sẻ lại.
+- Mỗi ngày có dòng đếm "FB n · TT n · IG n". Có nút bật / tắt "Hiện bài đăng tay".
+- Bảng **Khung giờ đã đăng — 4 tuần gần nhất**: số bài đã đăng theo giờ (giờ VN) × kênh, gồm cả đăng tay.
+- Nhớ tạm 10 phút mỗi lần hỏi Buffer. Bài đăng tay có thể vài chục phút sau mới hiện, vì Buffer chép về trễ. Chỉ có bài từ lúc nối kênh (khoảng 01/12) trở đi.

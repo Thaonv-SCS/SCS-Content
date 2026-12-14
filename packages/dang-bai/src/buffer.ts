@@ -209,3 +209,54 @@ export async function docBai(id: string, soLieu = false): Promise<TinhTrangBai |
     throw e;
   }
 }
+
+/** Một bài trên kênh (mọi nguồn: app, tạo tay trong Buffer, đăng tay thẳng trên nền tảng — Buffer tự chép về). */
+export interface BaiKenh {
+  id: string;
+  kenh: Kenh;
+  luc: string; // giờ đã đăng (hoặc giờ hẹn nếu chưa đăng)
+  trangThai: string; // sent | scheduled | sending | error
+  tay: boolean; // true = đăng thẳng trên nền tảng (via network)
+  kieu: string | null; // post | reel | story (FB / IG); TikTok không có
+  loai: 'video' | 'anh' | 'nhieu-anh' | 'chu';
+  soAnh: number;
+  link: string | null;
+  chu: string;
+}
+
+const _nhoBai = new Map<string, { luc: number; ds: BaiKenh[] }>();
+
+/** Mọi bài (trừ nháp) có giờ trong [tu, den). Nhớ tạm 10 phút để mở trang không gọi Buffer liên tục. */
+export async function baiTrongKhoang(tu: Date, den: Date): Promise<BaiKenh[]> {
+  const khoa = `${tu.toISOString()}|${den.toISOString()}`;
+  const nho = _nhoBai.get(khoa);
+  if (nho && Date.now() - nho.luc < 10 * 60_000) return nho.ds;
+  const o = await toChuc();
+  const ds: BaiKenh[] = [];
+  let sau: string | null = null;
+  for (let i = 0; i < 15; i++) {
+    const d: any = await goi(
+      `query($o: OrganizationId!, $sau: String, $tu: DateTime!, $den: DateTime!) {
+        posts(first: 100, after: $sau, input: { organizationId: $o, filter: { status: [sent, scheduled, sending, error], dueAt: { start: $tu, end: $den } } }) {
+          edges { node { id status via dueAt sentAt channelService externalLink text
+            assets { type } metadata { __typename ... on FacebookPostMetadata { type } ... on InstagramPostMetadata { type } } } }
+          pageInfo { hasNextPage endCursor } } }`,
+      { o, sau, tu: tu.toISOString(), den: den.toISOString() },
+    );
+    for (const { node: n } of d.posts.edges) {
+      if (!KENH.some((k) => k.ma === n.channelService)) continue;
+      const anh = (n.assets ?? []).filter((a: any) => a.type === 'image').length;
+      const video = (n.assets ?? []).some((a: any) => a.type === 'video');
+      ds.push({
+        id: n.id, kenh: n.channelService, luc: n.sentAt ?? n.dueAt, trangThai: n.status, tay: n.via === 'network',
+        kieu: n.metadata?.type ?? null, loai: video ? 'video' : anh > 1 ? 'nhieu-anh' : anh ? 'anh' : 'chu', soAnh: anh,
+        link: n.externalLink ?? null, chu: n.text ?? '',
+      });
+    }
+    if (!d.posts.pageInfo?.hasNextPage) break;
+    sau = d.posts.pageInfo.endCursor;
+  }
+  ds.sort((a, b) => a.luc.localeCompare(b.luc));
+  _nhoBai.set(khoa, { luc: Date.now(), ds });
+  return ds;
+}

@@ -298,6 +298,12 @@ body:has(.thanh-tai) { cursor: progress; }
 .lich-dong { display: flex; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .lich-dong:last-child { border-bottom: 0; }
 .lich-gio { min-width: 56px; }
+.lich-ngoai { background: var(--bg); border-style: dotted; opacity: .85; }
+.lich-ngoai .chip { text-decoration: none; }
+.lich-dem { font-size: 11px; }
+.khung-gio { width: auto; }
+.khung-gio td, .khung-gio th { text-align: center; padding: 3px 12px; }
+.khung-gio td:first-child { text-align: left; white-space: nowrap; }
 @media (max-width: 800px) { .lich-tuan { grid-template-columns: 1fr; } .lich-ngay { min-height: 0; } }
 
 /* Kho Đồ họa + kéo chấm neo (Đ4) */

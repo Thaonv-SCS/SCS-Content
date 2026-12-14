@@ -85,29 +85,38 @@ export default async function KhoDoHoa({ searchParams }: { searchParams: Promise
       {hieuUng && tab === 'hieu-ung' && (
         <>
           <p className="meta">
-            Hiệu ứng máy tự chèn vào video phong cách Avatar (AI chọn chỗ hợp khi lập kế hoạch dựng). Muốn hiệu ứng nào ở chỗ nào thì
-            ghi vào <strong>ghi chú khi tạo video</strong> hoặc <strong>góp ý bản nháp</strong>, ví dụ: “chỗ nói giá làm thẻ giá, cũ 1tr35 mới 1tr6”,
-            “mở bài làm mặt meme”. Thêm hiệu ứng mới cần sửa code máy dựng — nhắn Claude.
+            Máy tự chọn hiệu ứng hợp với lời khi lập kế hoạch. Muốn hiệu ứng nào ở chỗ nào thì <strong>gọi đúng tên</strong> trong ghi chú
+            khi tạo video hoặc góp ý, ví dụ: “trang 6 dùng hiệu ứng Ô che nắng khi nói không phơi nắng”, “chỗ nói giá làm thẻ giá”.
+            Hiệu ứng chưa có trong kho thì bộ não tạm dùng cái gần nhất và ghi lại trong “Bộ não ghi chú” — nhắn Claude làm thêm.
           </p>
           {!hieuUng.length && <p className="muted">Chưa có hiệu ứng nào (máy dựng chưa đẩy thư mục Hieu ung lên).</p>}
-          <div className="luoi-hinh">
-            {hieuUng.map((h) => (
-              <div key={h.ma} className="card">
-                {h.co_xem && (
-                  <video src={`/video/kho-do-hoa/anh?p=${encodeURIComponent(`Hieu ung/${h.ma}/xem.mp4`)}&v=${h.sha_xem.slice(0, 8)}`}
-                    controls loop muted playsInline preload="metadata" style={{ width: '100%', borderRadius: 8, background: '#000' }} />
-                )}
-                <strong>{h.ten}</strong> <span className="muted">({h.ma})</span>
-                <p className="meta">Dùng khi: {h.dung_khi}</p>
-                {Object.keys(h.tham_so).length > 0 && (
-                  <details>
-                    <summary className="meta">Tham số</summary>
-                    <ul className="meta">{Object.entries(h.tham_so).map(([k, v]) => <li key={k}><code>{k}</code>: {String(v)}</li>)}</ul>
-                  </details>
-                )}
-              </div>
-            ))}
-          </div>
+          {[['', 'Dùng chung (Cơ bản, Avatar…)'], ['Do Hoa', 'Phong cách Đồ họa']].map(([pc, tieuDe]) => {
+            const ds = hieuUng!.filter((h) => h.phong_cach === pc);
+            if (!ds.length) return null;
+            return (
+              <section key={pc}>
+                <h2 style={{ marginTop: 18 }}>{tieuDe} <span className="muted">({ds.length})</span></h2>
+                <div className="luoi-hinh">
+                  {ds.map((h) => (
+                    <div key={h.ma} className="card">
+                      {h.co_xem && (
+                        <video src={`/video/kho-do-hoa/anh?p=${encodeURIComponent(`Hieu ung/${h.ma}/xem.mp4`)}&v=${h.sha_xem.slice(0, 8)}`}
+                          controls loop muted playsInline preload="metadata" style={{ width: '100%', borderRadius: 8, background: '#000' }} />
+                      )}
+                      <strong>{h.ten}</strong> <span className="muted">({h.ma})</span>
+                      <p className="meta">Dùng khi: {h.dung_khi}</p>
+                      {Object.keys(h.tham_so).length > 0 && (
+                        <details>
+                          <summary className="meta">Tham số</summary>
+                          <ul className="meta">{Object.entries(h.tham_so).map(([k, v]) => <li key={k}><code>{k}</code>: {String(v)}</li>)}</ul>
+                        </details>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            );
+          })}
         </>
       )}
 

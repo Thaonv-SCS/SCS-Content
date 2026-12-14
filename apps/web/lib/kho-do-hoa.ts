@@ -202,6 +202,8 @@ export async function suaLook(id: string, sua: Partial<Record<'ten' | 'mo_ta' | 
 //   Hieu ung/<mã>/hieu-ung.json + xem.mp4 nằm ở nhánh main (cùng code máy dựng vẽ hiệu ứng) — app CHỈ XEM.
 export interface HieuUng {
   ma: string; ten: string; nguon: string; dung_khi: string; tham_so: Record<string, string>; vi_du: unknown; co_xem: boolean; sha_xem: string;
+  /** '' = dùng chung (máy dựng chung: Cơ bản, Avatar…); 'Do Hoa' = chỉ phong cách Đồ họa */
+  phong_cach: string;
 }
 
 type MucCay = { name: string; object: { entries?: Muc[] } | null };
@@ -223,6 +225,7 @@ export async function docHieuUng(): Promise<HieuUng[]> {
     return {
       ma: d.name, ten: m.ten ?? d.name, nguon: m.nguon ?? '', dung_khi: m.dung_khi ?? '',
       tham_so: (m.tham_so ?? {}) as Record<string, string>, vi_du: m.vi_du ?? null, co_xem: Boolean(xem), sha_xem: xem?.oid ?? '',
+      phong_cach: typeof m.phong_cach === 'string' ? m.phong_cach : '',
     };
   });
 }

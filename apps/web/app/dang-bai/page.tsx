@@ -127,7 +127,7 @@ export default async function DangBai({ searchParams }: { searchParams: Promise<
   const dangSoan = ((soan ?? []) as unknown as Bai[]).filter((b) => !b.gio_dang || b.gio_dang < dauNgayISO(tu) || b.gio_dang >= dauNgayISO(den));
   const canTay = (loiKenh ?? []) as unknown as { id: string; kenh: string; loi: string | null; gio_dang: string | null; dang_bai: { id: string; ten: string; link_drive: string | null } }[];
   const lan = lanChay.data?.value as { luc?: string; loi?: string[]; nhat_ky?: string[] } | undefined;
-  const dangChay = bai.some((b) => b.viec === 'dang-chay');
+  const dangChay = bai.some((b) => b.viec === 'dang-chay') || dangSoan.some((b) => b.viec === 'dang-chay');
 
   // Bài ngoài app (Buffer chép về cả bài đăng tay trên nền tảng). Story FB/IG bỏ: phần lớn là reel tự chia sẻ lại.
   let ngoai: NhomNgoai[] = [];

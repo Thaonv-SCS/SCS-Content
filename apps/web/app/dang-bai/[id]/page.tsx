@@ -19,6 +19,10 @@ type Kenh = {
 const so = (v: number | undefined, ma: string) =>
   v == null ? '—' : ma === 'engagementRate' ? `${Number(v).toFixed(1)}%` : Math.round(Number(v)).toLocaleString('vi-VN');
 
+const TEN_NGUON_ANH: Record<string, string> = {
+  'anh-that': 'Ảnh thật — máy dựng chọn + chỉnh', feedback: 'Feedback — máy dựng làm khung', 'anh-mang': 'Ảnh mạng — máy dựng ghép',
+};
+
 export default async function BaiDang({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ kq?: string }> }) {
   const { id } = await params;
   const { kq } = await searchParams;
@@ -37,10 +41,14 @@ export default async function BaiDang({ params, searchParams }: { params: Promis
   const laAnh = b.loai === 'anh';
   // bài ảnh: link xem ảnh trong kho (ký tạm 1 giờ)
   const anhGoc = (laAnh ? b.anh ?? [] : []) as AnhBai[];
-  const { data: links } = anhGoc.length
-    ? await supabase.storage.from(KHO_ANH).createSignedUrls(anhGoc.map((a) => a.p), 3600)
+  const duGoc = (laAnh ? b.anh_du ?? [] : []) as AnhBai[];
+  const tatCa = [...anhGoc, ...duGoc];
+  const { data: links } = tatCa.length
+    ? await supabase.storage.from(KHO_ANH).createSignedUrls(tatCa.map((a) => a.p), 3600)
     : { data: [] as { signedUrl: string }[] };
-  const anh: AnhHien[] = anhGoc.map((a, i) => ({ p: a.p, w: a.w, h: a.h, ten: a.ten, url: links?.[i]?.signedUrl ?? '' }));
+  const hien = (a: AnhBai, i: number): AnhHien => ({ p: a.p, w: a.w, h: a.h, ten: a.ten, url: links?.[i]?.signedUrl ?? '' });
+  const anh = anhGoc.map((a, i) => hien(a, i));
+  const anhDu = duGoc.map((a, i) => hien(a, anhGoc.length + i));
   const daLenBuffer = anhGoc.filter((a) => a.buffer_id).length;
 
   return (
@@ -54,7 +62,7 @@ export default async function BaiDang({ params, searchParams }: { params: Promis
         <Link href="/dang-bai/moi" className="button ghost">＋ Tạo bài khác</Link>
       </div>
       <p className="meta">
-        {laAnh ? `Bài ảnh · ${anhGoc.length} ảnh${daLenBuffer ? ` (${daLenBuffer} đã có trên Buffer)` : ''}`
+        {laAnh ? `${TEN_NGUON_ANH[b.nguon] ?? 'Bài ảnh'} · ${anhGoc.length} ảnh${daLenBuffer ? ` (${daLenBuffer} đã có trên Buffer)` : ''}${b.thu_muc ? ` · thư mục gốc: ${b.thu_muc}` : ''}`
           : b.nguon === 'video' && v ? <>Từ Video editor: <Link href={`/video/${v.id}`}>{v.ten}</Link></> : 'Video dựng tay'}
         {b.dai_giay ? ` · dài ${Math.round(Number(b.dai_giay))}s` : ''}
         {b.dung_luong ? ` · ${(Number(b.dung_luong) / 1048576).toFixed(0)} MB` : ''}
@@ -127,7 +135,7 @@ export default async function BaiDang({ params, searchParams }: { params: Promis
       <FormBai
         fileChot={fileChot}
         bai={{
-          id: b.id, ten: b.ten, nguon: b.nguon, loai: laAnh ? 'anh' : 'video', anh, link_drive: b.link_drive, san_pham: b.san_pham, ghi_chu: b.ghi_chu,
+          id: b.id, ten: b.ten, nguon: b.nguon, loai: laAnh ? 'anh' : 'video', anh, anh_du: anhDu, link_drive: b.link_drive, san_pham: b.san_pham, ghi_chu: b.ghi_chu,
           caption: b.caption ?? '', tieu_de: b.tieu_de ?? null, kenh: b.kenh ?? [], gio_dang: b.gio_dang, trang_thai: b.trang_thai, dang_chay: b.viec === 'dang-chay', da_dang: daDang,
           caption_ai: !!b.caption_ai,
         }}

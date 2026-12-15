@@ -168,17 +168,25 @@ export async function luuBai(_: string | null, f: FormData): Promise<string | nu
   const loiGio = kiemGio(d.gio_dang);
   if (loiGio) return loiGio;
   const supabase = await supabaseServer();
-  const { data: cu } = await supabase.from('dang_bai').select('trang_thai, link_drive, loai, anh').eq('id', id).single();
+  const { data: cu } = await supabase.from('dang_bai').select('trang_thai, link_drive, loai, nguon, anh, anh_du, caption, caption_ai').eq('id', id).single();
   if (cu?.trang_thai !== 'soan') return 'Bài đã duyệt — bấm "Rút về sửa" trước khi sửa.';
   let them: Record<string, unknown>;
   let anhCu: AnhBai[] = [];
   let anhMoi: AnhBai[] = [];
   if (cu.loai === 'anh') {
-    anhCu = (cu.anh ?? []) as AnhBai[];
+    const duCu = (cu.anh_du ?? []) as AnhBai[];
+    anhCu = [...((cu.anh ?? []) as AnhBai[]), ...duCu];
     const anh = docAnh(f, anhCu);
     if (typeof anh === 'string') return anh;
-    anhMoi = anh;
-    them = { anh, link_drive: null, tieu_de: null };
+    // ảnh dự phòng (máy dựng chỉnh sẵn) bị đưa vào bài thì rời hàng dự phòng; ảnh bỏ ra khỏi bài của máy dựng thì về dự phòng
+    const anh_du = duCu.filter((a) => !anh.some((m) => m.p === a.p));
+    if (cu.nguon !== 'tay') {
+      for (const a of (cu.anh ?? []) as AnhBai[]) {
+        if (!anh.some((m) => m.p === a.p) && !anh_du.some((m) => m.p === a.p)) anh_du.push({ ...a, buffer_id: null });
+      }
+    }
+    anhMoi = [...anh, ...anh_du];
+    them = { anh, anh_du, link_drive: null, tieu_de: null };
   } else {
     const gl = await giaiLinkThuMuc(d.link_drive);
     if (gl.loi) return gl.loi;
@@ -187,6 +195,8 @@ export async function luuBai(_: string | null, f: FormData): Promise<string | nu
     const doiLink = (cu.link_drive ?? '') !== (d.link_drive ?? '');
     them = doiLink ? { buffer_asset_id: null, dai_giay: null, dung_luong: null } : {};
   }
+  // admin sửa lại caption AI → tính là caption admin viết (AI học phong cách từ đây; không còn nhãn "caption AI")
+  if (cu.caption_ai && d.caption.trim() !== (cu.caption ?? '').trim()) them.caption_ai = false;
   const { error } = await supabase.from('dang_bai').update({
     ...d, ...them, loi: null, updated_at: new Date().toISOString(),
   }).eq('id', id);
@@ -287,8 +297,8 @@ export async function xoaBaiDang(f: FormData): Promise<void> {
   const supabase = await supabaseServer();
   if (await daDangKenhNao(supabase, id)) return; // bài đã đăng: không hủy được
   await rutVe(supabase, id);
-  const { data: b } = await supabase.from('dang_bai').update({ trang_thai: 'huy' }).eq('id', id).select('anh').single();
-  await xoaAnhBo(supabase, (b?.anh ?? []) as AnhBai[], []); // bài hủy: dọn ảnh trong kho
+  const { data: b } = await supabase.from('dang_bai').update({ trang_thai: 'huy' }).eq('id', id).select('anh, anh_du').single();
+  await xoaAnhBo(supabase, [...((b?.anh ?? []) as AnhBai[]), ...((b?.anh_du ?? []) as AnhBai[])], []); // bài hủy: dọn ảnh trong kho
   revalidatePath('/dang-bai', 'layout');
   redirect('/dang-bai');
 }

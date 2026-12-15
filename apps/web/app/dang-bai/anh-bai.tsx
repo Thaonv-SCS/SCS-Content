@@ -41,10 +41,12 @@ const tenTiLe = (a: AnhHien) => {
 };
 
 /** Ô ảnh của bài ảnh: chọn ảnh (máy tính / điện thoại) → thu nhỏ → tải thẳng lên kho; đổi thứ tự, bỏ ảnh. */
-export function OAnhBai({ macDinh, khoa }: { macDinh: AnhHien[]; khoa: boolean }) {
+export function OAnhBai({ macDinh, duPhong = [], khoa }: { macDinh: AnhHien[]; duPhong?: AnhHien[]; khoa: boolean }) {
   const [ds, setDs] = useState<AnhHien[]>(macDinh);
   const [goc, setGoc] = useState(macDinh);
   if (macDinh !== goc) { setGoc(macDinh); setDs(macDinh); } // lưu xong trang tải lại
+  // ảnh dự phòng (máy dựng đã chỉnh sẵn) chưa nằm trong bài
+  const du = duPhong.filter((a) => !ds.some((x) => x.p === a.p));
   const [dang, setDang] = useState<string | null>(null);
   const [loi, setLoi] = useState<string | null>(null);
 
@@ -109,6 +111,21 @@ export function OAnhBai({ macDinh, khoa }: { macDinh: AnhHien[]; khoa: boolean }
         <label className="inline">
           <input type="file" accept="image/*" multiple disabled={!!dang} onChange={(e) => { void chon(e.target.files); e.target.value = ''; }} />
         </label>
+      )}
+      {!khoa && !!du.length && (
+        <details open className="anh-du">
+          <summary className="meta">Ảnh dự phòng ({du.length}) — máy đã chỉnh sẵn, bấm + để thêm vào bài</summary>
+          <div className="anh-bai">
+            {du.map((a) => (
+              <figure key={a.p} className="anh-bai-o">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={a.url} alt={a.ten ?? 'Ảnh dự phòng'} />
+                <figcaption className="meta">{a.ten} · {tenTiLe(a)}</figcaption>
+                <button type="button" className="ghost" disabled={ds.length >= TOI_DA} onClick={() => setDs((x) => [...x, a])}>+ Thêm vào bài</button>
+              </figure>
+            ))}
+          </div>
+        </details>
       )}
       {dang && <span className="meta">{dang}</span>}
       {loi && <span className="warn">{loi}</span>}

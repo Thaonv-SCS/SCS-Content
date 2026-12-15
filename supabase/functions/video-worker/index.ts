@@ -120,6 +120,53 @@ Deno.serve(async (req) => {
       return tra({ ok: true });
     }
 
+    // ---------------------------------------------------------------- XỬ LÝ ẢNH (docs/KE-HOACH-XU-LY-ANH.md)
+    // Ảnh gốc nào máy đã xem rồi (theo dấu nội dung sha1)
+    case "anh_da_co": {
+      const ds = (Array.isArray(b.bam) ? b.bam : []).map(String).slice(0, 500);
+      if (!ds.length) return tra({ co: [] });
+      const { data, error } = await db.from("anh_nguon").select("bam").in("bam", ds);
+      if (error) return tra({ loi: error.message }, 500);
+      return tra({ co: (data ?? []).map((r) => r.bam) });
+    }
+
+    // Ghi nhận ảnh đã xem mà không làm bài (vài ảnh lẻ chép thêm vào thư mục đã làm)
+    case "anh_ghi_nhan": {
+      const dong = (b.anh ?? []).map((a: any) => ({ bam: String(a.bam), loai: b.loai, duong: a.duong ?? null, chon: false }));
+      if (dong.length) await db.from("anh_nguon").upsert(dong, { onConflict: "bam", ignoreDuplicates: true });
+      return tra({ ok: true });
+    }
+
+    // Link để máy tải 1 ảnh đã chỉnh LÊN kho ảnh Đăng bài
+    case "anh_link_tai_len": {
+      const duong = `${new Date().toISOString().slice(0, 7)}/${crypto.randomUUID()}.jpg`;
+      const { data, error } = await db.storage.from("dang-bai-anh").createSignedUploadUrl(duong, { upsert: true });
+      if (error) return tra({ loi: error.message }, 500);
+      return tra({ url: data.signedUrl, duong });
+    }
+
+    // Tạo bài ảnh "chờ duyệt" trong Đăng bài (caption để trống: app tự viết nháp khi mở trang Đăng bài)
+    case "anh_tao_bai": {
+      const anh = (b.anh ?? []).slice(0, 10);
+      if (!anh.length) return tra({ loi: "Bài không có ảnh" }, 400);
+      const { data: bai, error } = await db.from("dang_bai").insert({
+        ten: String(b.ten ?? "Bài ảnh").slice(0, 200), nguon: b.loai, loai: "anh",
+        san_pham: b.san_pham ?? null, thu_muc: b.thu_muc ?? null, anh, anh_du: b.anh_du ?? [],
+        kenh: ["facebook", "instagram"], caption: "", trang_thai: "soan",
+      }).select("id").single();
+      if (error) return tra({ loi: error.message }, 500);
+      const dong = (b.nguon ?? []).map((a: any) => ({
+        bam: String(a.bam), loai: b.loai, duong: a.duong ?? null, chon: !!a.chon, dang_bai_id: bai.id,
+      }));
+      if (dong.length) await db.from("anh_nguon").upsert(dong, { onConflict: "bam" });
+      const cp = (b.chi_phi ?? []).map((r: any) => ({
+        purpose: `anh:${r.buoc}`, model: r.model, tokens_in: r.tokens_in ?? 0, tokens_out: r.tokens_out ?? 0,
+        cost_usd: r.cost_usd ?? 0, dang_bai_id: bai.id,
+      }));
+      if (cp.length) await db.from("llm_calls").insert(cp);
+      return tra({ id: bai.id });
+    }
+
     default:
       return tra({ loi: `Hành động không hỗ trợ: ${b.hanh_dong}` }, 400);
   }

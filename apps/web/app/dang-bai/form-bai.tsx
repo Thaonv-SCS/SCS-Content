@@ -25,6 +25,8 @@ export interface BaiForm {
   /** video (như cũ) | anh: bài 1–10 ảnh, chỉ Facebook + Instagram */
   loai?: 'video' | 'anh';
   anh?: AnhHien[];
+  /** ảnh dự phòng máy dựng đã chỉnh sẵn (bấm thêm vào bài) */
+  anh_du?: AnhHien[];
   link_drive: string | null;
   san_pham: string | null;
   ghi_chu: string | null;
@@ -122,7 +124,7 @@ export function FormBai({ bai, fileChot }: { bai: BaiForm; fileChot?: string | n
           <strong>Tên bài đăng</strong>
           <input name="ten" defaultValue={bai.ten} required />
         </label>
-        {laAnh ? <OAnhBai macDinh={bai.anh ?? []} khoa={khoa} /> : <OLinkDrive macDinh={bai.link_drive ?? ''} fileChot={fileChot} />}
+        {laAnh ? <OAnhBai macDinh={bai.anh ?? []} duPhong={bai.anh_du ?? []} khoa={khoa} /> : <OLinkDrive macDinh={bai.link_drive ?? ''} fileChot={fileChot} />}
         {bai.nguon !== 'video' && (
           <>
             <label>

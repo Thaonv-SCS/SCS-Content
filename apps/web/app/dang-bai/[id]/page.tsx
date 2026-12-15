@@ -3,6 +3,8 @@ import { notFound } from 'next/navigation';
 import { requireQuyen } from '@/lib/auth';
 import { formatDateTime } from '@/lib/format';
 import { supabaseServer } from '@/lib/supabase';
+import { KHO_ANH, type AnhBai } from '@app/dang-bai';
+import type { AnhHien } from '../anh-bai';
 import { TuLamMoi } from '../../video/tu-lam-moi';
 import { SO_LIEU, TEN_KENH, trangThaiKenh } from '../chung';
 import { FormBai } from '../form-bai';
@@ -32,6 +34,14 @@ export default async function BaiDang({ params, searchParams }: { params: Promis
   const fileChot = (v?.ket_qua as { file?: string } | null)?.file ?? null;
   const coSoLieu = kenh.some((k) => k.so_lieu);
   const daDang = kenh.some((k) => k.trang_thai === 'da-dang' || k.trang_thai === 'dang-tay');
+  const laAnh = b.loai === 'anh';
+  // bài ảnh: link xem ảnh trong kho (ký tạm 1 giờ)
+  const anhGoc = (laAnh ? b.anh ?? [] : []) as AnhBai[];
+  const { data: links } = anhGoc.length
+    ? await supabase.storage.from(KHO_ANH).createSignedUrls(anhGoc.map((a) => a.p), 3600)
+    : { data: [] as { signedUrl: string }[] };
+  const anh: AnhHien[] = anhGoc.map((a, i) => ({ p: a.p, w: a.w, h: a.h, ten: a.ten, url: links?.[i]?.signedUrl ?? '' }));
+  const daLenBuffer = anhGoc.filter((a) => a.buffer_id).length;
 
   return (
     <>
@@ -44,13 +54,14 @@ export default async function BaiDang({ params, searchParams }: { params: Promis
         <Link href="/dang-bai/moi" className="button ghost">＋ Tạo bài khác</Link>
       </div>
       <p className="meta">
-        {b.nguon === 'video' && v ? <>Từ Video editor: <Link href={`/video/${v.id}`}>{v.ten}</Link></> : 'Video dựng tay'}
+        {laAnh ? `Bài ảnh · ${anhGoc.length} ảnh${daLenBuffer ? ` (${daLenBuffer} đã có trên Buffer)` : ''}`
+          : b.nguon === 'video' && v ? <>Từ Video editor: <Link href={`/video/${v.id}`}>{v.ten}</Link></> : 'Video dựng tay'}
         {b.dai_giay ? ` · dài ${Math.round(Number(b.dai_giay))}s` : ''}
         {b.dung_luong ? ` · ${(Number(b.dung_luong) / 1048576).toFixed(0)} MB` : ''}
         {b.buffer_asset_id ? ' · video đã có trên Buffer' : ''}
         {b.duyet_luc ? ` · duyệt lúc ${formatDateTime(b.duyet_luc)}` : ''}
       </p>
-      {b.viec === 'dang-chay' && <p className="meta">⏳ Đang chạy (tải video lên Buffer / AI viết caption)… trang tự cập nhật.</p>}
+      {b.viec === 'dang-chay' && <p className="meta">⏳ Đang chạy (tải {laAnh ? 'ảnh' : 'video'} lên Buffer / AI viết caption)… trang tự cập nhật.</p>}
       {b.loi && <p className="warn">⚠ {b.loi}</p>}
 
       {!!kenh.length && (
@@ -62,7 +73,7 @@ export default async function BaiDang({ params, searchParams }: { params: Promis
                 const tt = trangThaiKenh(k.trang_thai);
                 return (
                   <tr key={k.id}>
-                    <td><strong>{TEN_KENH[k.kenh]}</strong>{k.kieu && <div className="meta">{k.kieu === 'post' ? 'bài video thường' : k.kieu}</div>}</td>
+                    <td><strong>{TEN_KENH[k.kenh]}</strong>{k.kieu && <div className="meta">{k.kieu === 'post' ? 'bài video thường' : k.kieu === 'anh' ? 'bài ảnh' : k.kieu}</div>}</td>
                     <td>
                       <span className={tt.lop}>{tt.ten}</span>
                       {k.gio_dang && <div className="meta">{k.trang_thai === 'da-dang' || k.trang_thai === 'dang-tay' ? 'đăng' : 'giờ đăng'} {formatDateTime(k.da_dang_luc ?? k.gio_dang)}{k.tre ? ' (trễ giờ hẹn vì Buffer hết chỗ)' : ''}</div>}
@@ -116,7 +127,7 @@ export default async function BaiDang({ params, searchParams }: { params: Promis
       <FormBai
         fileChot={fileChot}
         bai={{
-          id: b.id, ten: b.ten, nguon: b.nguon, link_drive: b.link_drive, san_pham: b.san_pham, ghi_chu: b.ghi_chu,
+          id: b.id, ten: b.ten, nguon: b.nguon, loai: laAnh ? 'anh' : 'video', anh, link_drive: b.link_drive, san_pham: b.san_pham, ghi_chu: b.ghi_chu,
           caption: b.caption ?? '', tieu_de: b.tieu_de ?? null, kenh: b.kenh ?? [], gio_dang: b.gio_dang, trang_thai: b.trang_thai, dang_chay: b.viec === 'dang-chay', da_dang: daDang,
           caption_ai: !!b.caption_ai,
         }}

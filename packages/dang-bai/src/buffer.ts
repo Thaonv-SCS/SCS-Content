@@ -93,8 +93,8 @@ export interface TaiSan {
   video?: { durationMs: number; width: number; height: number };
 }
 
-/** Buffer tự tải video từ 1 link công khai (vd link tải thẳng của Drive). Chờ tới khi xử lý xong (tối đa ~8 phút). */
-export async function taiVideoTuLink(url: string, ten: string): Promise<TaiSan> {
+/** Buffer tự tải file từ 1 link công khai (link tải thẳng của Drive / link ký tạm của kho Supabase), chờ xử lý xong. */
+async function taiTuLink(url: string, ten: string, loai: 'video' | 'ảnh', choGiay: number): Promise<TaiSan> {
   const r = await fetch(UPLOAD_URL, {
     method: 'POST',
     headers: { Authorization: `Bearer ${khoa()}`, 'Content-Type': 'application/json' },
@@ -102,25 +102,40 @@ export async function taiVideoTuLink(url: string, ten: string): Promise<TaiSan> 
   });
   const chu = await r.text();
   if (!r.ok) {
-    const ly = { 413: 'video quá nặng (tối đa 1 GB)', 415: 'không phải file video Buffer nhận', 422: 'video hỏng / Buffer không xử lý được' }[r.status];
-    throw new LoiBuffer(`Buffer không tải được video${ly ? `: ${ly}` : ''} (HTTP ${r.status}) ${chu.slice(0, 200)}`);
+    const ly = { 413: `${loai} quá nặng`, 415: `không phải file ${loai} Buffer nhận`, 422: `${loai} hỏng / Buffer không xử lý được` }[r.status];
+    throw new LoiBuffer(`Buffer không tải được ${loai}${ly ? `: ${ly}` : ''} (HTTP ${r.status}) ${chu.slice(0, 200)}`);
   }
   let ts = JSON.parse(chu) as TaiSan;
-  for (let i = 0; ts.status === 'processing' && i < 48; i++) {
-    await new Promise((ok) => setTimeout(ok, 10_000));
+  const nhip = loai === 'video' ? 10_000 : 2_000;
+  for (let i = 0; ts.status === 'processing' && i < (choGiay * 1000) / nhip; i++) {
+    await new Promise((ok) => setTimeout(ok, nhip));
     const d: any = await goi(
       'query($o: OrganizationId!, $id: AssetId!) { assets(input: { organizationId: $o, ids: [$id] }) { edges { node { id status } } } }',
       { o: await toChuc(), id: ts.id },
     );
     ts = { ...ts, status: d.assets.edges[0]?.node.status ?? ts.status };
   }
-  if (ts.status === 'failed') throw new LoiBuffer('Buffer xử lý video thất bại (file hỏng hoặc định dạng lạ).');
-  if (ts.status !== 'ready') throw new LoiBuffer('Buffer xử lý video quá lâu (> 8 phút) — thử lại sau.');
+  if (ts.status === 'failed') throw new LoiBuffer(`Buffer xử lý ${loai} thất bại (file hỏng hoặc định dạng lạ).`);
+  if (ts.status !== 'ready') throw new LoiBuffer(`Buffer xử lý ${loai} quá lâu — thử lại sau.`);
   return ts;
 }
 
+/** Video từ link Drive (tối đa 1 GB), chờ tối đa ~8 phút. */
+export const taiVideoTuLink = (url: string, ten: string) => taiTuLink(url, ten, 'video', 480);
+/** Ảnh từ link ký tạm của kho "dang-bai-anh" (thử thật 2026-12-15: ảnh 1080px ~200 KB xong trong ~2,5 giây). */
+export const taiAnhTuLink = (url: string, ten: string) => taiTuLink(url, ten, 'ảnh', 120);
+
+/** Bài ảnh: tối đa 10 ảnh (Instagram carousel giới hạn 10). Chỉ Facebook + Instagram (chủ shop chốt 2026-12-15). */
+export const TOI_DA_ANH = 10;
+export const KENH_ANH: Kenh[] = ['facebook', 'instagram'];
+
 /** Thông tin riêng từng mạng: Facebook Reel / bài video thường (dài > 4 phút), Instagram Reel. */
-export function metadataKenh(kenh: Kenh, daiGiay: number | null | undefined) {
+export function metadataKenh(kenh: Kenh, daiGiay: number | null | undefined, laAnh = false) {
+  if (laAnh) {
+    if (kenh === 'facebook') return { kieu: 'anh', metadata: { facebook: { type: 'post' } } };
+    if (kenh === 'instagram') return { kieu: 'anh', metadata: { instagram: { type: 'post', shouldShareToFeed: true } } };
+    return { kieu: 'anh', metadata: undefined };
+  }
   if (kenh === 'facebook') return { kieu: (daiGiay ?? 0) > FB_VIDEO_THUONG_GIAY ? 'post' : 'reel', metadata: { facebook: { type: (daiGiay ?? 0) > FB_VIDEO_THUONG_GIAY ? 'post' : 'reel' } } };
   if (kenh === 'instagram') return { kieu: 'reel', metadata: { instagram: { type: 'reel', shouldShareToFeed: true } } };
   return { kieu: 'video', metadata: undefined };
@@ -142,11 +157,17 @@ export function tieuDeVideo(caption: string | null | undefined, ten: string | nu
 
 const KQ_BAI = `__typename ... on PostActionSuccess { post { id status dueAt } } ... on MutationError { message }`;
 
-/** Tạo bài trên Buffer. nhap=true: bài nháp (không chiếm chỗ); false: lên lịch đăng tự động đúng giờ. */
+/** Tạo bài trên Buffer. nhap=true: bài nháp (không chiếm chỗ); false: lên lịch đăng tự động đúng giờ.
+ *  Bài video: assetId; bài ảnh: anhIds (đúng thứ tự đăng, assetId bỏ trống). */
 export async function taoBai(o: {
-  kenhId: string; kenh: Kenh; text: string; assetId: string; gio: Date; daiGiay?: number | null; nhap: boolean; tieuDe?: string;
+  kenhId: string; kenh: Kenh; text: string; assetId?: string | null; anhIds?: string[]; gio: Date; daiGiay?: number | null; nhap: boolean; tieuDe?: string;
 }): Promise<{ id: string; status: string }> {
-  const { metadata } = metadataKenh(o.kenh, o.daiGiay);
+  const laAnh = !!o.anhIds?.length;
+  const { metadata } = metadataKenh(o.kenh, o.daiGiay, laAnh);
+  const assets = laAnh
+    ? o.anhIds!.map((id) => ({ image: { id, metadata: { altText: 'Giày bóng đá Soccerstore.vn' } } }))
+    // tiêu đề video chỉ gửi cho Facebook (TikTok / Instagram không dùng)
+    : [{ video: { id: o.assetId, ...(o.tieuDe && o.kenh === 'facebook' ? { metadata: { title: o.tieuDe } } : {}) } }];
   const d: any = await goi(`mutation($input: CreatePostInput!) { createPost(input: $input) { ${KQ_BAI} } }`, {
     input: {
       channelId: o.kenhId,
@@ -155,8 +176,7 @@ export async function taoBai(o: {
       mode: 'customScheduled',
       dueAt: o.gio.toISOString(),
       saveToDraft: o.nhap,
-      // tiêu đề video chỉ gửi cho Facebook (TikTok / Instagram không dùng)
-      assets: [{ video: { id: o.assetId, ...(o.tieuDe && o.kenh === 'facebook' ? { metadata: { title: o.tieuDe } } : {}) } }],
+      assets,
       ...(metadata ? { metadata } : {}),
     },
   });

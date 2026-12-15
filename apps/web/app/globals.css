@@ -292,6 +292,11 @@ body:has(.thanh-tai) { cursor: progress; }
 .lich-ngay-ten { font-size: 12px; font-weight: 600; text-decoration: none; }
 .lich-bai { display: flex; flex-direction: column; gap: 2px; padding: 6px; border-radius: 6px; border: 1px solid var(--border); font-size: 13px; text-decoration: none; color: inherit; overflow-wrap: anywhere; }
 .lich-bai:hover { border-color: var(--accent); text-decoration: none; }
+/* Bài ảnh (Đăng bài): lưới ảnh xem trước */
+.anh-bai { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin: 8px 0; }
+.anh-bai-o { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.anh-bai-o img { width: 100%; aspect-ratio: 4 / 5; object-fit: contain; background: var(--border); border-radius: 6px; }
+.anh-bai-o button { padding: 2px 8px; }
 .lich-soan { border-style: dashed; opacity: .75; }
 .lich-kenh { display: flex; flex-wrap: wrap; gap: 3px; }
 .lich-kenh .chip { padding: 0 6px; font-size: 11px; }

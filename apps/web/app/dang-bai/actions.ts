@@ -3,7 +3,10 @@
 import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { chuanBi, doiGio, KENH, kiemLinkDrive, maThuMuc, rutVe, timVideoThuMuc, vietCaption, type VideoTrongThuMuc } from '@app/dang-bai';
+import {
+  chuanBi, doiGio, KENH, KENH_ANH, KHO_ANH, kiemLinkDrive, maThuMuc, rutVe, timVideoThuMuc, TOI_DA_ANH, vietCaption,
+  type AnhBai, type VideoTrongThuMuc,
+} from '@app/dang-bai';
 import { userClient } from '@app/du-an';
 import { kiemQuyen } from '@/lib/auth';
 import { supabaseServer } from '@/lib/supabase';
@@ -34,6 +37,34 @@ async function giaoViec(viec: 'chuan-bi' | 'caption', id: string, yeuCau = ''): 
   return null;
 }
 
+/** Ảnh tải lên kho ở trình duyệt: "<tháng>/<tên ngẫu nhiên>.jpg". */
+const DUONG_ANH = /^[\w-]+\/[\w.-]+\.(jpe?g|png|webp)$/i;
+
+/** Danh sách ảnh (ô ẩn "anh", JSON, đúng thứ tự đăng). Giữ id Buffer của ảnh đã tải từ bản cũ — không tin trình duyệt. */
+function docAnh(f: FormData, cu: AnhBai[] = []): AnhBai[] | string {
+  let ds: unknown;
+  try { ds = JSON.parse(String(f.get('anh') ?? '[]')); } catch { return 'Danh sách ảnh bị hỏng — tải lại trang rồi thử lại.'; }
+  if (!Array.isArray(ds)) return 'Danh sách ảnh bị hỏng — tải lại trang rồi thử lại.';
+  const ra: AnhBai[] = [];
+  for (const a of ds as Record<string, unknown>[]) {
+    const p = String(a?.p ?? '');
+    if (!DUONG_ANH.test(p)) return `Ảnh không hợp lệ: ${p.slice(0, 80)}`;
+    if (ra.some((x) => x.p === p)) continue;
+    ra.push({
+      p, w: Number(a.w) || undefined, h: Number(a.h) || undefined, ten: String(a.ten ?? '').slice(0, 120) || undefined,
+      buffer_id: cu.find((x) => x.p === p)?.buffer_id ?? null,
+    });
+  }
+  if (ra.length > TOI_DA_ANH) return `Tối đa ${TOI_DA_ANH} ảnh một bài (giới hạn của Instagram) — đang có ${ra.length}.`;
+  return ra;
+}
+
+/** Xóa khỏi kho những ảnh bị bỏ khỏi bài. */
+async function xoaAnhBo(supabase: Awaited<ReturnType<typeof supabaseServer>>, cu: AnhBai[], moi: AnhBai[]) {
+  const bo = cu.filter((a) => !moi.some((m) => m.p === a.p)).map((a) => a.p);
+  if (bo.length) await supabase.storage.from(KHO_ANH).remove(bo);
+}
+
 function docForm(f: FormData) {
   return {
     ten: s(f, 'ten'),
@@ -42,7 +73,7 @@ function docForm(f: FormData) {
     ghi_chu: s(f, 'ghi_chu') || null,
     caption: String(f.get('caption') ?? ''),
     tieu_de: s(f, 'tieu_de') || null,
-    kenh: f.getAll('kenh').map(String).filter((k) => MA_KENH.includes(k)),
+    kenh: f.getAll('kenh').map(String).filter((k) => (f.get('loai') === 'anh' ? (KENH_ANH as string[]) : MA_KENH).includes(k)),
     gio_dang: gioVN(s(f, 'gio_dang')),
   };
 }
@@ -88,14 +119,22 @@ export async function taoBaiTay(_: string | null, f: FormData): Promise<string |
   const denied = await kiemQuyen('dang-bai');
   if (denied) return denied;
   const d = docForm(f);
-  if (!d.ten) return 'Đặt tên cho bài đăng (vd tên video).';
+  const laAnh = f.get('loai') === 'anh';
+  if (!d.ten) return laAnh ? 'Đặt tên cho bài đăng (vd tên sản phẩm).' : 'Đặt tên cho bài đăng (vd tên video).';
   const loiGio = kiemGio(d.gio_dang);
   if (loiGio) return loiGio;
-  const gl = await giaiLinkThuMuc(d.link_drive);
-  if (gl.loi) return gl.loi;
-  d.link_drive = gl.link;
+  let them: Record<string, unknown> = {};
+  if (laAnh) {
+    const anh = docAnh(f);
+    if (typeof anh === 'string') return anh;
+    them = { loai: 'anh', anh, link_drive: null, tieu_de: null };
+  } else {
+    const gl = await giaiLinkThuMuc(d.link_drive);
+    if (gl.loi) return gl.loi;
+    d.link_drive = gl.link;
+  }
   const supabase = await supabaseServer();
-  const { data, error } = await supabase.from('dang_bai').insert({ ...d, nguon: 'tay' }).select('id').single();
+  const { data, error } = await supabase.from('dang_bai').insert({ ...d, nguon: 'tay', ...them }).select('id').single();
   if (error) return `Lỗi lưu: ${error.message}`;
   // caption tự viết: "Tạo & lên lịch" = tạo + duyệt luôn (chủ shop chốt 2026-12-11) — chưa đủ thông tin thì bài vẫn được tạo, báo thiếu gì
   const kq = f.get('hanh_dong') === 'len-lich' ? await duyet(data.id) : null;
@@ -128,18 +167,31 @@ export async function luuBai(_: string | null, f: FormData): Promise<string | nu
   if (!d.ten) return 'Bài đăng cần tên.';
   const loiGio = kiemGio(d.gio_dang);
   if (loiGio) return loiGio;
-  const gl = await giaiLinkThuMuc(d.link_drive);
-  if (gl.loi) return gl.loi;
-  d.link_drive = gl.link;
   const supabase = await supabaseServer();
-  const { data: cu } = await supabase.from('dang_bai').select('trang_thai, link_drive').eq('id', id).single();
+  const { data: cu } = await supabase.from('dang_bai').select('trang_thai, link_drive, loai, anh').eq('id', id).single();
   if (cu?.trang_thai !== 'soan') return 'Bài đã duyệt — bấm "Rút về sửa" trước khi sửa.';
-  // đổi link Drive → video trên Buffer phải tải lại
-  const doiLink = (cu.link_drive ?? '') !== (d.link_drive ?? '');
+  let them: Record<string, unknown>;
+  let anhCu: AnhBai[] = [];
+  let anhMoi: AnhBai[] = [];
+  if (cu.loai === 'anh') {
+    anhCu = (cu.anh ?? []) as AnhBai[];
+    const anh = docAnh(f, anhCu);
+    if (typeof anh === 'string') return anh;
+    anhMoi = anh;
+    them = { anh, link_drive: null, tieu_de: null };
+  } else {
+    const gl = await giaiLinkThuMuc(d.link_drive);
+    if (gl.loi) return gl.loi;
+    d.link_drive = gl.link;
+    // đổi link Drive → video trên Buffer phải tải lại
+    const doiLink = (cu.link_drive ?? '') !== (d.link_drive ?? '');
+    them = doiLink ? { buffer_asset_id: null, dai_giay: null, dung_luong: null } : {};
+  }
   const { error } = await supabase.from('dang_bai').update({
-    ...d, ...(doiLink ? { buffer_asset_id: null, dai_giay: null, dung_luong: null } : {}), loi: null, updated_at: new Date().toISOString(),
+    ...d, ...them, loi: null, updated_at: new Date().toISOString(),
   }).eq('id', id);
   if (error) return `Lỗi lưu: ${error.message}`;
+  await xoaAnhBo(supabase, anhCu, anhMoi);
   revalidatePath(`/dang-bai/${id}`);
   return f.get('hanh_dong') === 'duyet' ? duyet(id) : '✓ Đã lưu';
 }
@@ -149,11 +201,16 @@ async function duyet(id: string): Promise<string | null> {
   const supabase = await supabaseServer();
   const { data: b } = await supabase.from('dang_bai').select('*, dang_bai_kenh(kenh, trang_thai)').eq('id', id).single();
   if (!b) return 'Không thấy bài.';
-  const thieu = [!b.link_drive && 'link Drive', !b.caption?.trim() && 'caption', !b.kenh?.length && 'kênh đăng', !b.gio_dang && 'giờ đăng'].filter(Boolean);
+  const laAnh = b.loai === 'anh';
+  const thieu = [
+    laAnh ? !(b.anh as AnhBai[] | null)?.length && 'ảnh' : !b.link_drive && 'link Drive',
+    !b.caption?.trim() && 'caption', !b.kenh?.length && 'kênh đăng', !b.gio_dang && 'giờ đăng',
+  ].filter(Boolean);
   if (thieu.length) return `Còn thiếu: ${thieu.join(', ')}.`;
   const loiGio = kiemGio(b.gio_dang);
   if (loiGio) return loiGio;
-  if (!b.buffer_asset_id) {
+  if (laAnh && (b.kenh as string[]).some((k) => !(KENH_ANH as string[]).includes(k))) return 'Bài ảnh chỉ đăng Facebook / Instagram — bỏ tick kênh khác.';
+  if (!laAnh && !b.buffer_asset_id) {
     const kd = await kiemLinkDrive(b.link_drive);
     if (!kd.ok) return kd.loi ?? 'Link Drive không dùng được.';
   }
@@ -167,7 +224,8 @@ async function duyet(id: string): Promise<string | null> {
   await supabase.from('dang_bai').update({ trang_thai: 'da-duyet', duyet_boi: user?.id, duyet_luc: new Date().toISOString(), loi: null }).eq('id', id);
   const loi = await giaoViec('chuan-bi', id);
   revalidatePath('/dang-bai', 'layout');
-  return loi ?? '✓ Đã lên lịch — đang tải video lên Buffer (1–3 phút), tới giờ app tự đăng.';
+  return loi ?? (laAnh ? '✓ Đã lên lịch — đang đưa ảnh lên Buffer (vài chục giây), tới giờ app tự đăng.'
+    : '✓ Đã lên lịch — đang tải video lên Buffer (1–3 phút), tới giờ app tự đăng.');
 }
 
 export async function vietCaptionAI(_: string | null, f: FormData): Promise<string | null> {
@@ -229,7 +287,8 @@ export async function xoaBaiDang(f: FormData): Promise<void> {
   const supabase = await supabaseServer();
   if (await daDangKenhNao(supabase, id)) return; // bài đã đăng: không hủy được
   await rutVe(supabase, id);
-  await supabase.from('dang_bai').update({ trang_thai: 'huy' }).eq('id', id);
+  const { data: b } = await supabase.from('dang_bai').update({ trang_thai: 'huy' }).eq('id', id).select('anh').single();
+  await xoaAnhBo(supabase, (b?.anh ?? []) as AnhBai[], []); // bài hủy: dọn ảnh trong kho
   revalidatePath('/dang-bai', 'layout');
   redirect('/dang-bai');
 }
@@ -243,8 +302,14 @@ export async function thuLaiKenh(f: FormData): Promise<void> {
   const { data: k } = await supabase.from('dang_bai_kenh').select('dang_bai_id').eq('id', s(f, 'kenh_id')).single();
   if (!k) return;
   await supabase.from('dang_bai_kenh').update({ trang_thai: 'cho-chuan-bi', loi: null, buffer_post_id: null, updated_at: new Date().toISOString() }).eq('id', s(f, 'kenh_id'));
-  const { data: b } = await supabase.from('dang_bai').select('loi').eq('id', k.dang_bai_id).single();
-  if (b?.loi) await supabase.from('dang_bai').update({ loi: null, buffer_asset_id: null }).eq('id', k.dang_bai_id); // lỗi chung → tải lại video
+  const { data: b } = await supabase.from('dang_bai').select('loi, loai, anh').eq('id', k.dang_bai_id).single();
+  // lỗi chung → tải lại video / ảnh
+  if (b?.loi) {
+    await supabase.from('dang_bai').update({
+      loi: null, buffer_asset_id: null,
+      ...(b.loai === 'anh' ? { anh: ((b.anh ?? []) as AnhBai[]).map((a) => ({ ...a, buffer_id: null })) } : {}),
+    }).eq('id', k.dang_bai_id);
+  }
   await giaoViec('chuan-bi', k.dang_bai_id);
   revalidatePath('/dang-bai', 'layout');
 }

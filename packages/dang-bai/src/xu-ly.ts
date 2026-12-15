@@ -1,6 +1,7 @@
 /**
  * Các việc của Đăng bài (kế hoạch: docs/KE-HOACH-DANG-BAI.md).
- *   chuanBi    (bấm Duyệt — chạy nền với quyền người bấm): kiểm link Drive → Buffer tải video → tạo bài NHÁP mỗi kênh
+ *   chuanBi    (bấm Duyệt — chạy nền với quyền người bấm): kiểm link Drive → Buffer tải video (bài ảnh: Buffer tải từng ảnh
+ *              từ kho dang-bai-anh) → tạo bài NHÁP mỗi kênh
  *   dayHangCho (mỗi 2 giờ — GitHub Actions, service key): còn chỗ trên Buffer thì lên lịch bài gần giờ nhất
  *   capNhat    (mỗi 2 giờ): đọc lại bài đã lên lịch → đã đăng (link) / lỗi (lý do)
  *   laySoLieu  (mỗi ngày): số liệu bài đã đăng trong 31 ngày (gói Buffer miễn phí chỉ xem được 31 ngày) + chụp mốc 1 / 7 / 30 ngày
@@ -15,6 +16,39 @@ const SOM_NHAT_MS = 10 * 60_000;
 const loiChu = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 500);
 const bayGio = () => new Date().toISOString();
 
+/** Kho ảnh bài đăng (riêng tư, migration 0035). */
+export const KHO_ANH = 'dang-bai-anh';
+/** 1 ảnh của bài ảnh: p = đường dẫn trong kho; buffer_id = ảnh đã tải lên Buffer. */
+export interface AnhBai { p: string; w?: number; h?: number; ten?: string; buffer_id?: string | null }
+
+/** Bài ảnh: đưa lên Buffer những ảnh chưa có (Buffer tự tải qua link ký tạm 1 giờ), lưu lại id. Trả id theo đúng thứ tự đăng. */
+async function chuanBiAnh(db: SupabaseClient, bai: { id: string; anh: AnhBai[] | null }): Promise<string[]> {
+  const anh = [...(bai.anh ?? [])];
+  if (!anh.length) throw new Error('Bài chưa có ảnh nào.');
+  if (anh.length > B.TOI_DA_ANH) throw new Error(`Bài có ${anh.length} ảnh — tối đa ${B.TOI_DA_ANH} ảnh (giới hạn của Instagram).`);
+  let doi = false;
+  try {
+    for (const a of anh) {
+      if (a.buffer_id) continue;
+      const { data, error } = await db.storage.from(KHO_ANH).createSignedUrl(a.p, 3600);
+      if (error || !data) throw new Error(`Không mở được ảnh ${a.ten ?? a.p} trong kho: ${error?.message ?? 'không rõ'}`);
+      const ts = await B.taiAnhTuLink(data.signedUrl, a.p.split('/').pop()!);
+      a.buffer_id = ts.id;
+      doi = true;
+    }
+  } finally {
+    // ảnh nào tải xong thì lưu luôn (lỗi giữa chừng, lần sau không tải lại)
+    if (doi) await db.from('dang_bai').update({ anh }).eq('id', bai.id);
+  }
+  return anh.map((a) => a.buffer_id!);
+}
+
+/** Video hay ảnh đã có sẵn trên Buffer để tạo bài. */
+const taiSanBai = (bai: { loai?: string; buffer_asset_id?: string | null; anh?: AnhBai[] | null }) =>
+  bai.loai === 'anh'
+    ? { anhIds: (bai.anh ?? []).map((a) => a.buffer_id).filter((x): x is string => !!x) }
+    : { assetId: bai.buffer_asset_id };
+
 export async function chuanBi(db: SupabaseClient, id: string): Promise<void> {
   const { data: bai, error } = await db.from('dang_bai').select('*, dang_bai_kenh(*)').eq('id', id).single();
   if (error || !bai) throw new Error(error?.message ?? 'Không thấy bài đăng');
@@ -22,8 +56,12 @@ export async function chuanBi(db: SupabaseClient, id: string): Promise<void> {
   const canLam = (bai.dang_bai_kenh as any[]).filter((k) => k.trang_thai === 'cho-chuan-bi');
   try {
     const kenhBuffer = await B.cacKenh();
+    const laAnh = bai.loai === 'anh';
     let { buffer_asset_id: asset, dai_giay: dai } = bai;
-    if (!asset) {
+    let anhIds: string[] | undefined;
+    if (laAnh) {
+      anhIds = await chuanBiAnh(db, bai);
+    } else if (!asset) {
       if (!bai.link_drive) throw new Error('Chưa có link Drive của video.');
       const kd = await kiemLinkDrive(bai.link_drive);
       if (!kd.ok) throw new Error(kd.loi);
@@ -37,10 +75,11 @@ export async function chuanBi(db: SupabaseClient, id: string): Promise<void> {
       const kb = kenhBuffer[k.kenh as B.Kenh];
       try {
         if (!kb) throw new Error(`Buffer chưa kết nối kênh ${k.kenh}.`);
-        const p = await B.taoBai({ kenhId: kb.id, kenh: k.kenh, text: bai.caption, assetId: asset, gio, daiGiay: dai, nhap: true,
+        if (laAnh && !B.KENH_ANH.includes(k.kenh)) throw new Error(`Bài ảnh chỉ đăng Facebook / Instagram, không đăng ${k.kenh}.`);
+        const p = await B.taoBai({ kenhId: kb.id, kenh: k.kenh, text: bai.caption, assetId: asset, anhIds, gio, daiGiay: dai, nhap: true,
           tieuDe: B.tieuDeVideo(bai.caption, bai.ten, bai.tieu_de) });
         await db.from('dang_bai_kenh').update({
-          trang_thai: 'nhap-buffer', buffer_post_id: p.id, kieu: B.metadataKenh(k.kenh, dai).kieu,
+          trang_thai: 'nhap-buffer', buffer_post_id: p.id, kieu: B.metadataKenh(k.kenh, dai, laAnh).kieu,
           gio_dang: bai.gio_dang, loi: null, updated_at: bayGio(),
         }).eq('id', k.id);
       } catch (e) {
@@ -95,7 +134,7 @@ export async function doiGio(db: SupabaseClient, id: string, gioMoi: Date): Prom
           kenhBuffer ??= await B.cacKenh();
           const kb = kenhBuffer[k.kenh as B.Kenh];
           if (!kb) throw new Error(`Buffer chưa kết nối kênh ${k.kenh}.`);
-          const p = await B.taoBai({ kenhId: kb.id, kenh: k.kenh, text: bai.caption, assetId: bai.buffer_asset_id, gio: gioMoi,
+          const p = await B.taoBai({ kenhId: kb.id, kenh: k.kenh, text: bai.caption, ...taiSanBai(bai), gio: gioMoi,
             daiGiay: bai.dai_giay, nhap: true, tieuDe: B.tieuDeVideo(bai.caption, bai.ten, bai.tieu_de) });
           await B.xoaBai(k.buffer_post_id);
           await db.from('dang_bai_kenh').update({ trang_thai: 'nhap-buffer', buffer_post_id: p.id }).eq('id', k.id);
@@ -135,7 +174,7 @@ export async function capNhat(db: SupabaseClient, ghi: (s: string) => void = () 
 export async function dayHangCho(db: SupabaseClient, ghi: (s: string) => void = () => {}): Promise<number> {
   const { data: ks } = await db
     .from('dang_bai_kenh')
-    .select('id, kenh, buffer_post_id, gio_dang, dang_bai!inner(id, ten, tieu_de, caption, buffer_asset_id, dai_giay, trang_thai)')
+    .select('id, kenh, buffer_post_id, gio_dang, dang_bai!inner(id, ten, tieu_de, caption, buffer_asset_id, dai_giay, trang_thai, loai, anh)')
     .eq('trang_thai', 'nhap-buffer')
     .eq('dang_bai.trang_thai', 'da-duyet')
     .lte('gio_dang', new Date(Date.now() + CUA_SO_MS).toISOString())
@@ -154,7 +193,7 @@ export async function dayHangCho(db: SupabaseClient, ghi: (s: string) => void = 
     const gio = new Date(Math.max(hen, Date.now() + 5 * 60_000));
     try {
       if (!kb) throw new Error(`Buffer chưa kết nối kênh ${k.kenh}.`);
-      const p = await B.taoBai({ kenhId: kb.id, kenh: k.kenh, text: bai.caption, assetId: bai.buffer_asset_id, gio, daiGiay: bai.dai_giay, nhap: false,
+      const p = await B.taoBai({ kenhId: kb.id, kenh: k.kenh, text: bai.caption, ...taiSanBai(bai), gio, daiGiay: bai.dai_giay, nhap: false,
         tieuDe: B.tieuDeVideo(bai.caption, bai.ten, bai.tieu_de) });
       await db.from('dang_bai_kenh').update({
         trang_thai: 'len-lich', buffer_post_id: p.id, gio_dang: gio.toISOString(), tre: hen < Date.now() - 5 * 60_000,

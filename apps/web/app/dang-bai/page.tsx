@@ -8,7 +8,7 @@ import { bieuTuongKenh, congNgay, dauNgayISO, dauTuan, gioPhutVN, KY_HIEU_KENH, 
 import { DangTayForm, XoaBaiForm } from './kenh-nut';
 
 type Kenh = { id: string; kenh: string; trang_thai: string; gio_dang: string | null; tre: boolean; loi: string | null; link: string | null; buffer_post_id?: string | null };
-type Bai = { id: string; ten: string; trang_thai: string; gio_dang: string | null; viec: string; loi: string | null; kenh: string[] | null; dang_bai_kenh: Kenh[] };
+type Bai = { id: string; ten: string; loai?: string; trang_thai: string; gio_dang: string | null; viec: string; loi: string | null; kenh: string[] | null; dang_bai_kenh: Kenh[] };
 
 /** Kênh để hiện trên lịch: bài đang soạn chưa có dòng kênh → lấy kênh đã chọn, coi là nháp. */
 const kenhHien = (b: Bai): Kenh[] =>
@@ -21,7 +21,7 @@ function TheBai({ b, gio = true }: { b: Bai; gio?: boolean }) {
   return (
     <Link href={`/dang-bai/${b.id}`} className={`lich-bai ${b.trang_thai === 'soan' ? 'lich-soan' : ''}`}>
       <span className="meta">{gio && b.gio_dang ? gioPhutVN(b.gio_dang) : ''}{b.trang_thai === 'soan' ? ' · đang soạn' : ''}</span>
-      <strong>{b.ten}</strong>
+      <strong>{b.loai === 'anh' ? '🖼 ' : ''}{b.ten}</strong>
       <span className="lich-kenh">
         {ks.map((k) => (
           <span key={k.kenh} className={`chip ${trangThaiKenh(k.trang_thai).lop}`} title={`${TEN_KENH[k.kenh]}: ${tenTT(k.trang_thai)}${k.tre ? ' (trễ giờ hẹn vì Buffer hết chỗ)' : ''}`}>
@@ -115,7 +115,7 @@ export default async function DangBai({ searchParams }: { searchParams: Promise<
   const hienNgoai = sp.ngoai !== '0';
 
   const supabase = await supabaseServer();
-  const chon = 'id, ten, trang_thai, gio_dang, viec, loi, kenh, dang_bai_kenh(id, kenh, trang_thai, gio_dang, tre, loi, link, buffer_post_id)';
+  const chon = 'id, ten, loai, trang_thai, gio_dang, viec, loi, kenh, dang_bai_kenh(id, kenh, trang_thai, gio_dang, tre, loi, link, buffer_post_id)';
   const [{ data: trongKy }, { data: soan }, { data: loiKenh }, { count: choSlot }, lanChay] = await Promise.all([
     supabase.from('dang_bai').select(chon).neq('trang_thai', 'huy').gte('gio_dang', dauNgayISO(tu)).lt('gio_dang', dauNgayISO(den)).order('gio_dang'),
     supabase.from('dang_bai').select(chon).eq('trang_thai', 'soan').order('updated_at', { ascending: false }).limit(50),
@@ -170,7 +170,8 @@ export default async function DangBai({ searchParams }: { searchParams: Promise<
       <TuLamMoi bat={dangChay} giay={15} />
       <div className="inline title-row">
         <h1>Đăng bài</h1>
-        <Link href="/dang-bai/moi" className="button">+ Bài đăng mới (video dựng tay)</Link>
+        <Link href="/dang-bai/moi" className="button">+ Bài video (dựng tay)</Link>
+        <Link href="/dang-bai/moi?loai=anh" className="button">+ Bài ảnh</Link>
       </div>
       <p className="meta">
         Video từ Video editor: mở video đã chốt → bấm "📣 Tạo bài đăng". Duyệt xong app tự tải video lên Buffer và tự lên lịch khi tới giờ
@@ -246,7 +247,7 @@ export default async function DangBai({ searchParams }: { searchParams: Promise<
             <div key={b.id} className="lich-dong">
               <strong className="lich-gio">{b.gio_dang ? gioPhutVN(b.gio_dang) : ''}</strong>
               <div>
-                <Link href={`/dang-bai/${b.id}`}><strong>{b.ten}</strong></Link>
+                <Link href={`/dang-bai/${b.id}`}><strong>{b.loai === 'anh' ? '🖼 ' : ''}{b.ten}</strong></Link>
                 {b.trang_thai === 'soan' && <><span className="meta"> · đang soạn (chưa lên lịch) </span><XoaBaiForm id={b.id} gon /></>}
                 {b.loi && <div className="warn">{b.loi}</div>}
                 <div className="inline wrap">

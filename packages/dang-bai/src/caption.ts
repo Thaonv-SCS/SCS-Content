@@ -7,8 +7,12 @@ import Anthropic from '@anthropic-ai/sdk';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { costOf, moHinhCho } from '@app/core';
 import { thuongHieuChoAI, type TraLoiThuongHieu } from '@app/du-an/src/thuong-hieu.ts';
+import { KHO_ANH, type AnhBai } from './xu-ly.ts';
 
-const HUONG_DAN = `Bạn viết caption đăng video ngắn cho Soccerstore.vn (shop giày bóng đá chính hãng) — DÙNG CHUNG cho Facebook, TikTok, Instagram.
+/** Bài ảnh: AI xem tối đa 5 ảnh đầu (link ký tạm 10 phút). */
+const ANH_CHO_AI = 5;
+
+const HUONG_DAN = `Bạn viết caption đăng video ngắn hoặc bài ảnh cho Soccerstore.vn (shop giày bóng đá chính hãng) — DÙNG CHUNG cho các kênh được đăng.
 Yêu cầu:
 - Tiếng Việt, đúng giọng thương hiệu trong phần "Thông tin thương hiệu" (xưng hô, từ nên / cấm, CTA).
 - Dòng đầu là câu mở thu hút (≤ 90 ký tự, hiện trước chữ "xem thêm"), bám đúng hook / nội dung video.
@@ -16,6 +20,7 @@ Yêu cầu:
 - 1 dòng kêu gọi hành động theo thương hiệu (inbox / ghé shop / link...).
 - Cuối: 4–8 hashtag liên quan (thương hiệu giày, dòng giày, #giaybongda, #soccerstore...).
 - Nếu có "Caption admin viết gần đây": bắt chước độ dài, cách xuống dòng, emoji, hashtag quen dùng.
+- Bài ẢNH (có ảnh đính kèm): bám đúng thứ nhìn thấy trong ảnh (mẫu giày, màu, bối cảnh), không nhắc "video"; không đoán tên người trong ảnh.
 Chỉ trả về đúng caption, không giải thích.`;
 
 const cat = (s: unknown, n: number) => {
@@ -39,7 +44,7 @@ export async function vietCaption(db: SupabaseClient, id: string, yeuCau = ''): 
     const traLoi = ((th?.noi_dung as { tra_loi?: TraLoiThuongHieu } | null)?.tra_loi ?? {}) as TraLoiThuongHieu;
     const phan = [
       `## Thông tin thương hiệu\n${thuongHieuChoAI(traLoi) || '(chưa điền)'}`,
-      `## Video\nTên: ${bai.ten}${bai.san_pham ? `\nSản phẩm: ${bai.san_pham}` : ''}${bai.ghi_chu ? `\nÝ chính: ${bai.ghi_chu}` : ''}` +
+      `## ${bai.loai === 'anh' ? `Bài ảnh (${(bai.anh ?? []).length} ảnh, xem ảnh đính kèm)` : 'Video'}\nTên: ${bai.ten}${bai.san_pham ? `\nSản phẩm: ${bai.san_pham}` : ''}${bai.ghi_chu ? `\nÝ chính: ${bai.ghi_chu}` : ''}` +
         (bai.dai_giay ? `\nDài: ${Math.round(bai.dai_giay)} giây` : ''),
     ];
     if (video) {
@@ -50,6 +55,14 @@ export async function vietCaption(db: SupabaseClient, id: string, yeuCau = ''): 
     if (bai.caption?.trim()) phan.push(`## Caption hiện tại (admin đang viết dở — giữ ý, viết lại cho hay hơn)\n${bai.caption}`);
     if (yeuCau.trim()) phan.push(`## Yêu cầu của admin (BẮT BUỘC làm theo)\n${yeuCau.trim()}`);
 
+    const anh: Anthropic.ImageBlockParam[] = [];
+    if (bai.loai === 'anh') {
+      for (const a of ((bai.anh ?? []) as AnhBai[]).slice(0, ANH_CHO_AI)) {
+        const { data } = await db.storage.from(KHO_ANH).createSignedUrl(a.p, 600);
+        if (data) anh.push({ type: 'image', source: { type: 'url', url: data.signedUrl } });
+      }
+    }
+
     const mh = moHinhCho('dang-bai:caption', caiDat);
     const ai = new Anthropic();
     const res = await ai.messages.create({
@@ -57,7 +70,7 @@ export async function vietCaption(db: SupabaseClient, id: string, yeuCau = ''): 
       max_tokens: 2000,
       output_config: { effort: mh.effort },
       system: HUONG_DAN,
-      messages: [{ role: 'user', content: `${phan.join('\n\n')}\n\nViết caption.` }],
+      messages: [{ role: 'user', content: [...anh, { type: 'text', text: `${phan.join('\n\n')}\n\nViết caption.` }] }],
     });
     await db.from('llm_calls').insert({
       purpose: 'dang-bai:caption',

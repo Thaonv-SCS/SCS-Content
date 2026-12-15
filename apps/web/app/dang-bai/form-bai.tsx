@@ -1,6 +1,7 @@
 'use client';
 
 import { useActionState, useEffect, useState, useTransition } from 'react';
+import { OAnhBai, type AnhHien } from './anh-bai';
 import { KENH_GIAO_DIEN } from './chung';
 import { doiGioDang, luuBai, rutVeSua, taoBaiTay, timVideoDrive, vietCaptionAI } from './actions';
 
@@ -20,7 +21,10 @@ function KetQua({ loi, pending, cho = 'Đang gửi…' }: { loi: string | null; 
 export interface BaiForm {
   id?: string;
   ten: string;
-  nguon: 'video' | 'tay';
+  nguon: string;
+  /** video (như cũ) | anh: bài 1–10 ảnh, chỉ Facebook + Instagram */
+  loai?: 'video' | 'anh';
+  anh?: AnhHien[];
   link_drive: string | null;
   san_pham: string | null;
   ghi_chu: string | null;
@@ -107,36 +111,39 @@ export function FormBai({ bai, fileChot }: { bai: BaiForm; fileChot?: string | n
   const khoa = bai.trang_thai !== 'soan';
   const gioMin = useGioSomNhat();
   const ban = dangLuu || dangAI || bai.dang_chay;
+  const laAnh = bai.loai === 'anh';
+  const kenhCo = laAnh ? KENH_GIAO_DIEN.filter((k) => k.ma !== 'tiktok') : KENH_GIAO_DIEN;
   return (
     <form action={actLuu} className="settings wide card">
       {bai.id && <input type="hidden" name="id" value={bai.id} />}
+      <input type="hidden" name="loai" value={laAnh ? 'anh' : 'video'} />
       <fieldset disabled={khoa} className="settings wide" style={{ border: 0, padding: 0, margin: 0 }}>
         <label>
           <strong>Tên bài đăng</strong>
           <input name="ten" defaultValue={bai.ten} required />
         </label>
-        <OLinkDrive macDinh={bai.link_drive ?? ''} fileChot={fileChot} />
-        {bai.nguon === 'tay' && (
+        {laAnh ? <OAnhBai macDinh={bai.anh ?? []} khoa={khoa} /> : <OLinkDrive macDinh={bai.link_drive ?? ''} fileChot={fileChot} />}
+        {bai.nguon !== 'video' && (
           <>
             <label>
               <strong>Sản phẩm</strong>
-              <span className="meta">Tên / mã sản phẩm trong video (để AI viết caption đúng)</span>
+              <span className="meta">Tên / mã sản phẩm trong {laAnh ? 'ảnh' : 'video'} (để AI viết caption đúng)</span>
               <input name="san_pham" defaultValue={bai.san_pham ?? ''} />
             </label>
             <label>
-              <strong>Ý chính của video</strong>
+              <strong>Ý chính của {laAnh ? 'bài' : 'video'}</strong>
               <textarea name="ghi_chu" rows={2} defaultValue={bai.ghi_chu ?? ''} />
             </label>
           </>
         )}
-        <label>
+        {!laAnh && <label>
           <strong>Tiêu đề video (Facebook)</strong>
           <span className="meta">Hiện ở mục Video của trang Facebook. Để trống thì app tự lấy câu đầu caption (có thể bị cắt nếu câu dài).</span>
           <input name="tieu_de" defaultValue={bai.tieu_de ?? ''} maxLength={255} placeholder="vd: 3 bước chọn giày bóng đá tốt nhất" />
-        </label>
+        </label>}
         <label>
           <strong>Caption</strong>
-          <span className="meta">Dùng chung Facebook / TikTok / Instagram. Admin tự viết; cần thì bấm nút AI bên dưới (tốn phí).</span>
+          <span className="meta">Dùng chung cho các kênh đăng. Admin tự viết; cần thì bấm nút AI bên dưới (tốn phí{laAnh ? ', AI xem được ảnh' : ''}).</span>
           <textarea name="caption" rows={10} value={caption} onChange={(e) => setCaption(e.target.value)} />
           <span className="meta">{caption.length} ký tự</span>
         </label>
@@ -150,13 +157,15 @@ export function FormBai({ bai, fileChot }: { bai: BaiForm; fileChot?: string | n
         <div>
           <strong>Kênh đăng</strong>
           <div className="inline wrap">
-            {KENH_GIAO_DIEN.map((k) => (
+            {kenhCo.map((k) => (
               <label key={k.ma} className="inline">
                 <input type="checkbox" name="kenh" value={k.ma} defaultChecked={bai.kenh.includes(k.ma)} /> {k.ten}
               </label>
             ))}
           </div>
-          <span className="meta">Facebook: video dài hơn 4 phút tự đăng dạng bài video thường, còn lại đăng Reel. Instagram: Reel.</span>
+          <span className="meta">{laAnh
+            ? 'Bài ảnh: Facebook đăng bài nhiều ảnh, Instagram đăng bài ảnh (nhiều ảnh thì vuốt ngang). Không đăng TikTok.'
+            : 'Facebook: video dài hơn 4 phút tự đăng dạng bài video thường, còn lại đăng Reel. Instagram: Reel.'}</span>
         </div>
         <label>
           <strong>Giờ đăng (giờ Việt Nam)</strong>

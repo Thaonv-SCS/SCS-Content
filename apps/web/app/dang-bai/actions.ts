@@ -4,7 +4,7 @@ import { headers } from 'next/headers';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import {
-  chuanBi, doiGio, KENH, KENH_ANH, KHO_ANH, kiemLinkDrive, maThuMuc, rutVe, timVideoThuMuc, TOI_DA_ANH, vietCaption,
+  chuanBi, doiGio, KENH, KENH_ANH, KHO_ANH, kiemLinkDrive, linkFile, maDrive, maThuMuc, rutVe, timVideoThuMuc, TOI_DA_ANH, vietCaption,
   type AnhBai, type VideoTrongThuMuc,
 } from '@app/dang-bai';
 import { userClient } from '@app/du-an';
@@ -139,6 +139,68 @@ export async function taoBaiTay(_: string | null, f: FormData): Promise<string |
   // caption tự viết: "Tạo & lên lịch" = tạo + duyệt luôn (chủ shop chốt 2026-12-11) — chưa đủ thông tin thì bài vẫn được tạo, báo thiếu gì
   const kq = f.get('hanh_dong') === 'len-lich' ? await duyet(data.id) : null;
   redirect(`/dang-bai/${data.id}${kq ? `?kq=${encodeURIComponent(kq)}` : ''}`);
+}
+
+export interface KetQuaLink { link: string; ten?: string; id?: string; loi?: string }
+const TOI_DA_LINK = 30;
+
+/** Tên file video → tên bài tạm ("Mercurial review.mp4" → "Mercurial review"). */
+const tenTuFile = (ten: string | undefined) => (ten ?? '').replace(/\.(mp4|mov|m4v|webm|mkv|avi)$/i, '').replace(/[_]+/g, ' ').trim().slice(0, 200);
+
+/** Thêm nhiều video một lần (chủ shop chốt 2026-12-16): mỗi link file = 1 bài nháp; link thư mục → mỗi video trong thư mục = 1 bài.
+ *  Bài ở trạng thái "đang soạn", caption trống, chưa giờ — chủ shop vào từng bài điền + lên lịch sau. Link lỗi / đã có bài → báo, bỏ qua. */
+export async function taoNhieuVideo(links: string[]): Promise<{ loi?: string; ketQua: KetQuaLink[] }> {
+  const denied = await kiemQuyen('dang-bai');
+  if (denied) return { loi: denied, ketQua: [] };
+  const ds = [...new Set(links.flatMap((l) => l.split(/\s+/)).map((l) => l.trim()).filter(Boolean))];
+  if (!ds.length) return { loi: 'Dán ít nhất 1 link Drive.', ketQua: [] };
+  if (ds.length > TOI_DA_LINK) return { loi: `Tối đa ${TOI_DA_LINK} link một lần — đang có ${ds.length}.`, ketQua: [] };
+
+  // 1) Mỗi link → danh sách video { mã file, link file, tên }
+  const ketQua: KetQuaLink[] = [];
+  const video: { link: string; ma: string; linkFile: string; ten: string }[] = [];
+  await Promise.all(ds.map(async (l) => {
+    if (maThuMuc(l)) {
+      const kq = await timVideoThuMuc(l);
+      if (!kq.ok) { ketQua.push({ link: l, loi: kq.loi }); return; }
+      for (const v of kq.videos) video.push({ link: l, ma: v.id, linkFile: v.link, ten: tenTuFile(v.ten) });
+      return;
+    }
+    const ma = maDrive(l);
+    if (!ma) { ketQua.push({ link: l, loi: 'Không phải link Drive (cần link file …/file/d/… hoặc link thư mục …/folders/…).' }); return; }
+    const kd = await kiemLinkDrive(l);
+    if (!kd.ok) { ketQua.push({ link: l, loi: kd.loi }); return; }
+    video.push({ link: l, ma, linkFile: linkFile(ma), ten: tenTuFile(kd.ten) });
+  }));
+
+  // 2) Bỏ video đã có bài (chưa hủy) — tránh tạo trùng khi dán lại
+  const supabase = await supabaseServer();
+  const daCo = new Set<string>();
+  if (video.length) {
+    const { data } = await supabase.from('dang_bai').select('link_drive').neq('trang_thai', 'huy')
+      .or(video.map((v) => `link_drive.ilike.%${v.ma}%`).join(','));
+    for (const r of data ?? []) {
+      const ma = maDrive(String(r.link_drive ?? ''));
+      if (ma) daCo.add(ma);
+    }
+  }
+
+  // 3) Tạo bài nháp, giữ thứ tự link đã dán
+  const thuTu = (l: string) => ds.indexOf(l);
+  video.sort((a, b) => thuTu(a.link) - thuTu(b.link));
+  const daTao = new Set<string>();
+  for (const v of video) {
+    if (daCo.has(v.ma) || daTao.has(v.ma)) { ketQua.push({ link: v.link, ten: v.ten, loi: 'Video này đã có bài rồi — bỏ qua.' }); continue; }
+    const { data, error } = await supabase.from('dang_bai')
+      .insert({ ten: v.ten || 'Video dựng tay', nguon: 'tay', loai: 'video', link_drive: v.linkFile, caption: '' })
+      .select('id').single();
+    if (error) { ketQua.push({ link: v.link, ten: v.ten, loi: `Lỗi lưu: ${error.message}` }); continue; }
+    daTao.add(v.ma);
+    ketQua.push({ link: v.link, ten: v.ten, id: data.id });
+  }
+  ketQua.sort((a, b) => thuTu(a.link) - thuTu(b.link));
+  revalidatePath('/dang-bai');
+  return { ketQua };
 }
 
 /** Từ video đã chốt ở Video editor: điền sẵn tên; mở bài đã có nếu video này đã tạo bài. */

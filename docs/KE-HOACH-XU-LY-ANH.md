@@ -44,39 +44,48 @@ Chốt với chủ shop ngày 15/12/2026. Thứ tự làm: **P1 ảnh thật →
 7. **Gửi duyệt:** bài vào Đăng bài ở dạng chờ duyệt. Người duyệt xem ảnh gốc / ảnh đã chỉnh, bỏ hoặc thêm ảnh từ cùng thư mục, sửa caption, chọn giờ.
 8. **Chạy thử thật** với các buổi chụp từ 9/12, chỉnh thông số theo góp ý.
 
-## P3 — Feedback
+## P3 — Feedback (đã code 15/12/2026, máy dựng `cong-cu/feedback.py`)
 
-**Nguồn:** `D:\Soccerstore.vn\Customers and Feedback\<năm>\<đợt>\...`, là ảnh khách check-in tại cửa hàng. Đợt đã đăng (tên có `posted`) và ảnh cũ trước mốc thì bỏ qua.
+**Nguồn:** `D:\Soccerstore.vn\Customers and Feedback\<năm>\<đợt>\...`. Chỉ quét thư mục năm (4 chữ số), bỏ thư mục có chữ `posted`, chỉ lấy ảnh từ mốc 8/12/2026. App nhớ ảnh đã làm, nên không cần đổi tên thư mục sau khi đăng.
 
-**Khung feedback:** Claude tự thiết kế, sau này chủ shop đổi được.
-- Ảnh khách đặt trong khung, dải màu thương hiệu, logo, và một dòng chữ ngắn tùy chọn (ví dụ lời khách nếu người duyệt điền).
-- Khung là một file mẫu riêng để dễ thay.
+**Hai loại, khung riêng** (chữ / màu / cỡ trong `cong-cu/khung-feedback.json`):
+- **Feedback cửa hàng** (thư mục không có chữ "khách hàng" / "khách gửi"):
+  - Ghép 4 khách vào 1 ảnh 1080×1350. Nếu nhóm có 3 khách: 1 ô dọc cho ảnh ít người + 2 ô vuông.
+  - Dải kính mờ bo góc ở góc dưới phải, nội dung "Soccerstore.vn / Giày bóng đá và phụ kiện chính hãng" (chủ shop chọn kiểu C2).
+  - Mỗi khách giữ 1 ảnh đẹp nhất. Tối đa 10 ảnh (40 khách) một bài.
+- **Feedback khách gửi** (thư mục có chữ "khách hàng" / "khách gửi"):
+  - Khung tối, ảnh bo góc, dòng "CẢM ƠN ANH EM ĐÃ ỦNG HỘ SOCCERSTORE / Giày bóng đá và phụ kiện chính hãng", logo ở góc phải.
+  - Ảnh lệch tỉ lệ (ảnh ngang, ảnh chụp màn hình) được giữ trọn trên nền mờ.
+  - Mỗi khách tối đa 2 ảnh. Tối đa 10 ảnh một bài.
 
 **Các bước:**
-1. Quét ảnh mới.
-2. Gom thành bài, **tối đa 10 ảnh một bài**, cứ đủ ảnh thì gom.
-3. Cắt khung.
-4. Đặt ảnh vào khung.
-5. Caption nháp, ngắn, kiểu cảm ơn khách.
-6. Gửi duyệt.
+1. Gom ảnh mới theo đợt và loại. Đợt phải đứng yên 10 phút (chép xong) mới làm.
+2. Lọc ảnh mờ và ảnh trùng y hệt.
+3. AI (Haiku) xem ảnh 768px. Với mỗi ảnh: giữ / bỏ, ảnh nào cùng khách, điểm chất lượng, khung mặt + sản phẩm, dòng chữ camera. Tốn khoảng $0.007 cho 37 ảnh.
+4. Dòng ngày giờ / địa chỉ do app camera in lên: máy tự dò (≥ 3 dòng chữ trắng căn phải ở 30% trên cùng; không báo nhầm trên 84 ảnh thử) rồi **xóa nét chữ** (tô lại bằng nền). Máy không dò được mà AI báo có thì cắt bỏ phần đó.
+5. Cắt ô theo khung mặt + sản phẩm, vẽ khung, chép ra `App da chinh\feedback\...`.
+6. Gửi bài chờ duyệt, caption trống.
 
-## P2 — Ảnh mạng
+## P2 — Ảnh mạng (đã code 16/12/2026, máy dựng `cong-cu/mang.py`)
 
 **Nguồn:**
-- Thư mục `D:\Canon 60D\SCS_Sang Tao\Edit Anh mang\Goc\<bài>\`: mỗi thư mục con là một bài, chủ shop tự gom.
-- Hoặc **tải lên trong app** (điện thoại hoặc máy tính): mọi ảnh tải lên trong một lần là **một bài**.
+- Thư mục `D:\Canon 60D\SCS_Sang Tao\Edit Anh mang\Goc\<bài>\` (may.json `"anh"` → `"anh_mang"`): **mỗi thư mục con = 1 bài**, chủ shop tự gom. Ảnh nằm lẻ ở thư mục gốc bị bỏ qua.
+- Thư mục phải đứng yên 10 phút mới làm. Thư mục đã làm bài mà chép thêm ảnh → chỉ ghi nhận, không làm lại (muốn làm lại: tạo thư mục mới).
+- Sau này: **tải lên trong app** (mọi ảnh tải lên một lần = một bài) — chưa làm.
 
-**Kiểu đã làm** (xem `...\Edit Anh mang\Edited`):
-- Ô vuông ghép 2–4 ảnh, các kiểu bố cục:
-  - 1 ảnh to + 2 ảnh nhỏ
-  - lưới 4 ô có đường kẻ trắng
-  - ảnh lớn kèm ảnh tròn hoặc bầu dục lồng vào
-- Logo trắng ở góc.
+**Bài = 1 ảnh ghép chính 2000×2000 + các kiểu ghép khác làm ảnh dự phòng.** Caption trống. Không đăng kèm ảnh gốc.
 
-**Các bước:**
-1. AI xem ảnh, chọn bố cục hợp với số ảnh và hướng ảnh, chọn chỗ cắt giữ cầu thủ và giày.
-2. Máy ghép theo khuôn rồi gắn logo.
-3. Caption: người tạo chọn "viết nháp" hoặc "để trống".
-4. Gửi duyệt.
+**Các kiểu ghép (chủ shop duyệt 16/12/2026):**
+- Quy tắc chung: người tách nền được tràn lên / xuống / trái / phải, đè qua đường kẻ và nền ô khác; **nền** mỗi ô chỉ nằm trong ô của nó.
+- **Lưới nổi 2 ảnh** (2 ảnh người): ô trái trên phóng 1 chiếc giày; cột phải người dáng cao; ô trái dưới người còn lại nhô đầu lên.
+- **Nền bầu dục**: nền phóng to MỘT chiếc giày đang mang, gần giữa. Bầu dục **cùng ảnh gốc** với ảnh phóng giày (nếu ảnh có người; nền là ảnh cận giày thì lấy ảnh toàn thân). Bầu dục không chạm giày; buộc phải chạm thì giày tách nền đè lên bầu dục.
+- **1 lớn 2 nhỏ** (3 ảnh): người toàn thân cột trái tràn qua đường giữa; ô phải trên ảnh giày, ô phải dưới người nhô đầu lên.
+- **Lưới 4** (4 ảnh): hàng dưới 2 ảnh người nhô đầu lên hàng trên; hàng trên ảnh giày / ảnh còn lại.
+- Ảnh chính: 4+ ảnh → lưới 4; 3 ảnh → 1 lớn 2 nhỏ; 2 ảnh người → lưới nổi; 1 ảnh cận giày + 1 ảnh người → nền bầu dục.
+- Logo trắng nhỏ góc trên.
 
-**Lưu ý:** AI không nhận diện cầu thủ qua khuôn mặt. Tên cầu thủ lấy từ tên thư mục / tên file, hoặc người duyệt tự ghi.
+**Kỹ thuật:** AI (Haiku) xem ảnh nhỏ → loại ảnh + khung người / 1 chiếc giày / đầu. Tách nền bằng rembg `isnet-general-use` (chỉ lấy chủ thể rõ nét, bỏ người mờ phía sau). Ảnh người to rõ hơn được đặt ô lớn. Giày không phóng quá 2,5–3 lần (vỡ ảnh).
+
+**Thêm kiểu mới sau này:** mỗi kiểu là 1 hàm trong `mang.py` (thêm vào `KIEU` + `chon_kieu`). Chủ shop gửi mẫu / mô tả → làm thử → duyệt → thêm.
+
+**Lưu ý:** AI không nhận diện cầu thủ qua khuôn mặt. Tên bài = tên thư mục.

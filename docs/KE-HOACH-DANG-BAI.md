@@ -69,3 +69,18 @@ bằng trang **Đăng bài** trong app: một chỗ quản lý bài đăng, lị
 - Mỗi ngày có dòng đếm "FB n · TT n · IG n". Có nút bật / tắt "Hiện bài đăng tay".
 - Bảng **Khung giờ đã đăng — 4 tuần gần nhất**: số bài đã đăng theo giờ (giờ VN) × kênh, gồm cả đăng tay.
 - Nhớ tạm 10 phút mỗi lần hỏi Buffer. Bài đăng tay có thể vài chục phút sau mới hiện, vì Buffer chép về trễ. Chỉ có bài từ lúc nối kênh (khoảng 01/12) trở đi.
+
+## Tiết kiệm lượt gọi Buffer (chốt 2026-12-18)
+- **Sự cố:** 18/12/2026 Buffer chặn mọi lượt gọi (HTTP 429) tới khoảng 13h30 ngày 01/01/2027. Gói miễn phí cho **150 lượt / 15 phút, 600 / ngày, 3.000 / 30 ngày**, tính chung mọi khóa API và kết nối MCP của tài khoản. App đã dùng khoảng 7.000 lượt / 30 ngày, vì hai việc:
+  - mỗi 2 giờ hỏi từng bài một;
+  - mỗi sáng lấy số liệu từng bài trong 31 ngày.
+- **Cách làm mới** (migration 0037):
+  - **Không có việc thì không gọi Buffer.** Kiểm tra cơ sở dữ liệu trước.
+  - **Gọi theo danh sách.** Muốn biết bài đã đăng hay chưa, app hỏi 1 lượt lấy cả danh sách bài, không hỏi từng bài. Bài không có trong danh sách (bị xóa hoặc đổi giờ trên Buffer) mới hỏi riêng.
+  - **Nhớ sẵn mã tài khoản và mã kênh Buffer** (`settings.dang_bai_buffer_kenh`). 7 ngày hỏi lại 1 lần, hoặc hỏi ngay khi không thấy kênh.
+  - **Hỏi chỗ trống bằng 1 lượt** (trước là 2 lượt).
+  - **Giờ nghỉ 21h–8h** (chủ shop không thao tác): không gọi Buffer, chỉ đẩy bài hẹn trước 8h sáng. Bài đăng trong đêm sẽ ghi "đã đăng" ở lượt chạy 9:20.
+  - **Số liệu chỉ lấy mốc 7 ngày** (chủ shop chốt: 7 ngày là biết viral hay flop, số liệu kỹ thì xem trên nền tảng). Lượt chạy 9:20 làm việc này với các bài đăng cách đây 7–10 ngày, 1 lượt gọi. Không còn lấy mốc 1 và 30 ngày.
+  - **Trang Đăng bài không gọi Buffer.** Bài đăng tay và bảng khung giờ 4 tuần đọc từ bản lưu `settings.dang_bai_buffer_bai` (4 tuần qua tới 8 ngày tới). Hàng chờ làm mới bản lưu 4 giờ / lần ban ngày. Nhân viên đọc bản lưu qua hàm `dang_bai_buffer()`.
+- **Ước tính** (3 bài / ngày × 2–3 kênh): khoảng 45–50 lượt / ngày, tức khoảng 1.400–1.500 lượt / 30 ngày.
+- Khi làm việc, Claude cũng hạn chế gọi Buffer qua MCP, vì lượt này tính chung giới hạn.

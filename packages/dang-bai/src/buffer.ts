@@ -40,7 +40,19 @@ export async function goi<T = any>(query: string, variables: Record<string, unkn
   return j.data as T;
 }
 
+// GIỚI HẠN LƯỢT GỌI (gói miễn phí, tính chung mọi khóa + MCP của tài khoản): 150 / 15 phút, 600 / ngày, 3.000 / 30 ngày.
+// 18/12/2026 hết lượt 30 ngày (hỏi từng bài một) → mọi chỗ gọi Buffer phải gộp: 1 lượt lấy cả danh sách, nhớ sẵn mã tổ chức / kênh.
+
+export type CacKenh = Partial<Record<Kenh, { id: string; ten: string; tamDung: boolean }>>;
 let _org: string | null = null;
+let _kenh: CacKenh | null = null;
+
+/** Nạp sẵn mã tổ chức + kênh (lưu trong cơ sở dữ liệu) → khỏi hỏi Buffer. */
+export function napBoNho(o: { org?: string | null; kenh?: CacKenh | null }): void {
+  if (o.org) _org = o.org;
+  if (o.kenh && Object.keys(o.kenh).length) _kenh = o.kenh;
+}
+
 /** Tài khoản Buffer của shop có 1 tổ chức ("My organization"). */
 export async function toChuc(): Promise<string> {
   if (_org) return _org;
@@ -50,39 +62,32 @@ export async function toChuc(): Promise<string> {
   return _org;
 }
 
-/** Kênh đang kết nối: {facebook: id, tiktok: id, instagram: id} (lấy kênh đầu tiên mỗi loại). */
-export async function cacKenh(): Promise<Partial<Record<Kenh, { id: string; ten: string; tamDung: boolean }>>> {
+/** Kênh đang kết nối: {facebook: id, tiktok: id, instagram: id} (lấy kênh đầu tiên mỗi loại). moi=true: hỏi lại Buffer. */
+export async function cacKenh(moi = false): Promise<CacKenh> {
+  if (_kenh && !moi) return _kenh;
   const d = await goi<{ channels: { id: string; name: string; service: string; isQueuePaused: boolean }[] }>(
     'query($o: OrganizationId!) { channels(input: { organizationId: $o }) { id name service isQueuePaused } }',
     { o: await toChuc() },
   );
-  const ra: Partial<Record<Kenh, { id: string; ten: string; tamDung: boolean }>> = {};
+  const ra: CacKenh = {};
   for (const c of d.channels) {
     const k = c.service as Kenh;
     if (KENH.some((x) => x.ma === k) && !ra[k]) ra[k] = { id: c.id, ten: c.name, tamDung: c.isQueuePaused };
   }
+  _kenh = ra;
   return ra;
 }
 
-/** Chỗ lên lịch: gói miễn phí tối đa 10 bài CHO CẢ TÀI KHOẢN (mọi kênh cộng lại). Bài nháp không tính. */
+/** Chỗ lên lịch: gói miễn phí tối đa 10 bài CHO CẢ TÀI KHOẢN (mọi kênh cộng lại). Bài nháp không tính. 1 lượt gọi. */
 export async function choTrong(): Promise<{ toiDa: number; dangDung: number; con: number }> {
   const o = await toChuc();
-  const d = await goi<{ account: { organizations: { id: string; limits: { scheduledPosts: number } }[] } }>(
-    'query { account { organizations { id limits { scheduledPosts } } } }',
+  const d: any = await goi(
+    `query($o: OrganizationId!) { account { organizations { id limits { scheduledPosts } } }
+      posts(first: 100, input: { organizationId: $o, filter: { status: [scheduled] } }) { edges { node { id } } } }`,
+    { o },
   );
-  const toiDa = d.account.organizations.find((x) => x.id === o)?.limits.scheduledPosts ?? 10;
-  let dangDung = 0;
-  let sau: string | null = null;
-  for (let i = 0; i < 10; i++) {
-    const p: any = await goi(
-      `query($o: OrganizationId!, $sau: String) { posts(first: 50, after: $sau, input: { organizationId: $o, filter: { status: [scheduled] } }) {
-        edges { node { id } } pageInfo { hasNextPage endCursor } } }`,
-      { o, sau },
-    );
-    dangDung += p.posts.edges.length;
-    if (!p.posts.pageInfo?.hasNextPage) break;
-    sau = p.posts.pageInfo.endCursor;
-  }
+  const toiDa = d.account.organizations.find((x: any) => x.id === o)?.limits.scheduledPosts ?? 10;
+  const dangDung = d.posts.edges.length;
   return { toiDa, dangDung, con: Math.max(toiDa - dangDung, 0) };
 }
 
@@ -242,26 +247,26 @@ export interface BaiKenh {
   soAnh: number;
   link: string | null;
   chu: string;
+  loi?: string | null; // lý do Buffer báo lỗi (trangThai = error)
+  soLieu?: Record<string, number> | null; // chỉ khi gọi với soLieu = true
+  soLieuLuc?: string | null;
 }
 
-const _nhoBai = new Map<string, { luc: number; ds: BaiKenh[] }>();
-
-/** Mọi bài (trừ nháp) có giờ trong [tu, den). Nhớ tạm 10 phút để mở trang không gọi Buffer liên tục. */
-export async function baiTrongKhoang(tu: Date, den: Date): Promise<BaiKenh[]> {
-  const khoa = `${tu.toISOString()}|${den.toISOString()}`;
-  const nho = _nhoBai.get(khoa);
-  if (nho && Date.now() - nho.luc < 10 * 60_000) return nho.ds;
-  const o = await toChuc();
+/** Mọi bài (trừ nháp) có giờ hẹn trong [tu, den) — 1 lượt gọi / 100 bài. soLieu = kèm lượt xem, thích… */
+export async function baiTrongKhoang(tu: Date, den: Date, o: { soLieu?: boolean; trangThai?: string[] } = {}): Promise<BaiKenh[]> {
+  const org = await toChuc();
   const ds: BaiKenh[] = [];
+  const tt = (o.trangThai ?? ['sent', 'scheduled', 'sending', 'error']).join(', ');
   let sau: string | null = null;
   for (let i = 0; i < 15; i++) {
     const d: any = await goi(
       `query($o: OrganizationId!, $sau: String, $tu: DateTime!, $den: DateTime!) {
-        posts(first: 100, after: $sau, input: { organizationId: $o, filter: { status: [sent, scheduled, sending, error], dueAt: { start: $tu, end: $den } } }) {
-          edges { node { id status via dueAt sentAt channelService externalLink text
+        posts(first: 100, after: $sau, input: { organizationId: $o, filter: { status: [${tt}], dueAt: { start: $tu, end: $den } } }) {
+          edges { node { id status via dueAt sentAt channelService externalLink text error { message }
+            ${o.soLieu ? 'metrics { type value } metricsUpdatedAt' : ''}
             assets { type } metadata { __typename ... on FacebookPostMetadata { type } ... on InstagramPostMetadata { type } } } }
           pageInfo { hasNextPage endCursor } } }`,
-      { o, sau, tu: tu.toISOString(), den: den.toISOString() },
+      { o: org, sau, tu: tu.toISOString(), den: den.toISOString() },
     );
     for (const { node: n } of d.posts.edges) {
       if (!KENH.some((k) => k.ma === n.channelService)) continue;
@@ -270,13 +275,16 @@ export async function baiTrongKhoang(tu: Date, den: Date): Promise<BaiKenh[]> {
       ds.push({
         id: n.id, kenh: n.channelService, luc: n.sentAt ?? n.dueAt, trangThai: n.status, tay: n.via === 'network',
         kieu: n.metadata?.type ?? null, loai: video ? 'video' : anh > 1 ? 'nhieu-anh' : anh ? 'anh' : 'chu', soAnh: anh,
-        link: n.externalLink ?? null, chu: n.text ?? '',
+        link: n.externalLink ?? null, chu: n.text ?? '', loi: n.error?.message ?? null,
+        ...(o.soLieu ? {
+          soLieu: n.metrics?.length ? Object.fromEntries(n.metrics.map((m: any) => [m.type, m.value])) : null,
+          soLieuLuc: n.metricsUpdatedAt ?? null,
+        } : {}),
       });
     }
     if (!d.posts.pageInfo?.hasNextPage) break;
     sau = d.posts.pageInfo.endCursor;
   }
   ds.sort((a, b) => a.luc.localeCompare(b.luc));
-  _nhoBai.set(khoa, { luc: Date.now(), ds });
   return ds;
 }

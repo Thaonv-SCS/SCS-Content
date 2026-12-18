@@ -127,7 +127,7 @@ export default async function BaiDang({ params, searchParams }: { params: Promis
               })}
             </tbody>
           </table>
-          <p className="meta">Buffer cập nhật số liệu mỗi ngày (chỉ bài trong 31 ngày gần nhất).</p>
+          <p className="meta">App chỉ lấy số liệu 1 lần khi bài tròn 7 ngày (tiết kiệm lượt gọi Buffer) — số liệu mới nhất xem trên nền tảng.</p>
         </div>
       )}
 

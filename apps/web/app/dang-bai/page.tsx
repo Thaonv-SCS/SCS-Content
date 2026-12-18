@@ -3,7 +3,7 @@ import { laAdmin, requireQuyen } from '@/lib/auth';
 import { formatDateTime } from '@/lib/format';
 import { supabaseServer } from '@/lib/supabase';
 import { TuLamMoi } from '../video/tu-lam-moi';
-import { baiTrongKhoang, type BaiKenh } from '@app/dang-bai';
+import { type BaiKenh } from '@app/dang-bai';
 import { bieuTuongKenh, congNgay, dauNgayISO, dauTuan, gioPhutVN, KY_HIEU_KENH, ngayVN, TEN_KENH, thuNgayVN, trangThaiKenh } from './chung';
 import { DangTayForm, XoaBaiForm } from './kenh-nut';
 
@@ -133,12 +133,22 @@ export default async function DangBai({ searchParams }: { searchParams: Promise<
   let ngoai: NhomNgoai[] = [];
   let bonTuan: BaiKenh[] = [];
   let loiNgoai = '';
+  let ghiChuNgoai = '';
   if (hienNgoai) {
     try {
-      const [tuan, bon] = await Promise.all([
-        baiTrongKhoang(new Date(dauNgayISO(tu)), new Date(dauNgayISO(den))),
-        baiTrongKhoang(new Date(dauNgayISO(congNgay(homNay, -27))), new Date(dauNgayISO(congNgay(homNay, 1)))),
-      ]);
+      // Bản lưu do hàng chờ làm mới 4 giờ / lần ban ngày (4 tuần qua → 8 ngày tới) — mở trang KHÔNG gọi Buffer (tiết kiệm lượt gọi)
+      const { data: luu, error: loiLuu } = await supabase.rpc('dang_bai_buffer', { k: 'dang_bai_buffer_bai' });
+      if (loiLuu) throw new Error(loiLuu.message);
+      const banLuu = luu as { luc: string; tu: string; den: string; ds: BaiKenh[] } | null;
+      if (!banLuu) throw new Error('chưa có bản lưu — hàng chờ ban ngày sẽ lấy về.');
+      const tuISO = dauNgayISO(tu);
+      const denISO = dauNgayISO(den);
+      const trongTam = (b: BaiKenh, a: string, z: string) => b.luc >= a && b.luc < z;
+      const tuan = banLuu.ds.filter((b) => trongTam(b, tuISO, denISO));
+      const bon = banLuu.ds.filter((b) => trongTam(b, dauNgayISO(congNgay(homNay, -27)), dauNgayISO(congNgay(homNay, 1))));
+      ghiChuNgoai = tuISO < banLuu.tu || denISO > banLuu.den
+        ? `Bài đăng tay chỉ lưu từ ${ngayVN(banLuu.tu)} đến ${ngayVN(banLuu.den)} — ngoài khoảng này không hiện.`
+        : `Bài đăng tay cập nhật lúc ${gioPhutVN(banLuu.luc)} ${ngayVN(banLuu.luc)} (4 giờ / lần ban ngày).`;
       const hien = tuan.filter((b) => b.kieu !== 'story');
       const ids = hien.map((b) => b.id);
       const { data: cuaApp } = ids.length
@@ -148,7 +158,7 @@ export default async function DangBai({ searchParams }: { searchParams: Promise<
       ngoai = gopNgoai(hien.filter((b) => !biet.has(b.id)));
       bonTuan = bon.filter((b) => b.kieu !== 'story' && b.trangThai === 'sent');
     } catch (e) {
-      loiNgoai = `Không lấy được bài đăng ngoài app từ Buffer: ${(e as Error).message}`;
+      loiNgoai = `Không có bài đăng ngoài app: ${(e as Error).message}`;
     }
   }
   /** Số bài từng kênh trong 1 ngày: kênh của bài app (trừ bỏ / đang soạn) + bài ngoài app. */
@@ -212,6 +222,7 @@ export default async function DangBai({ searchParams }: { searchParams: Promise<
         </Link>
       </div>
       {loiNgoai && <p className="warn">{loiNgoai}</p>}
+      {ghiChuNgoai && <p className="meta">{ghiChuNgoai}</p>}
 
       {xem === 'tuan' ? (
         <div className="lich-tuan">

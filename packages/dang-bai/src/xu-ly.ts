@@ -3,8 +3,10 @@
  *   chuanBi    (bấm Duyệt — chạy nền với quyền người bấm): kiểm link Drive → Buffer tải video (bài ảnh: Buffer tải từng ảnh
  *              từ kho dang-bai-anh) → tạo bài NHÁP mỗi kênh
  *   dayHangCho (mỗi 2 giờ — GitHub Actions, service key): còn chỗ trên Buffer thì lên lịch bài gần giờ nhất
- *   capNhat    (mỗi 2 giờ): đọc lại bài đã lên lịch → đã đăng (link) / lỗi (lý do)
- *   laySoLieu  (mỗi ngày): số liệu bài đã đăng trong 31 ngày (gói Buffer miễn phí chỉ xem được 31 ngày) + chụp mốc 1 / 7 / 30 ngày
+ *   capNhat    (mỗi 2 giờ, ban ngày): bài đã qua giờ hẹn → đã đăng (link) / lỗi (lý do) — 1 lượt gọi cả danh sách
+ *   laySoLieu  (8h sáng): số liệu bài tròn 7 ngày (chủ shop chốt 18/12/2026: chỉ cần mốc 7 ngày, xem kỹ trên nền tảng)
+ *   lamMoiBanLuu (4 giờ / lần ban ngày): bản lưu bài trên Buffer cho trang Đăng bài (trang không gọi Buffer)
+ * TIẾT KIỆM LƯỢT GỌI BUFFER (gói miễn phí 3.000 lượt / 30 ngày, hết ngày 18/12/2026): không hỏi từng bài; không có việc thì không gọi.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import * as B from './buffer.ts';
@@ -15,6 +17,40 @@ const CUA_SO_MS = 26 * 3600_000;
 const SOM_NHAT_MS = 10 * 60_000;
 const loiChu = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 500);
 const bayGio = () => new Date().toISOString();
+
+/** Mã tổ chức + kênh Buffer lưu sẵn (settings.dang_bai_buffer_kenh, 7 ngày hỏi lại 1 lần). Người không đọc được
+ *  settings thì đọc qua hàm dang_bai_buffer (migration 0037); không có thì hỏi Buffer. */
+const KHOA_KENH = 'dang_bai_buffer_kenh';
+export const KHOA_BAN_LUU = 'dang_bai_buffer_bai';
+
+async function docCaiDat(db: SupabaseClient, k: string): Promise<any> {
+  const { data } = await db.from('settings').select('value').eq('key', k).maybeSingle();
+  if (data?.value) return data.value;
+  const r = await db.rpc('dang_bai_buffer', { k });
+  return r.error ? null : r.data;
+}
+
+export async function kenhBuffer(db: SupabaseClient, moi = false): Promise<B.CacKenh> {
+  const v = moi ? null : await docCaiDat(db, KHOA_KENH);
+  if (v?.org && v?.kenh && Date.now() - new Date(v.luc).getTime() < 7 * 86400_000) {
+    B.napBoNho(v);
+    return v.kenh;
+  }
+  const kenh = await B.cacKenh(true);
+  const org = await B.toChuc();
+  // nhân viên không ghi được settings → bỏ qua (lượt hàng chờ sau sẽ lưu)
+  await db.from('settings').upsert({ key: KHOA_KENH, value: { org, kenh, luc: bayGio() } });
+  return kenh;
+}
+
+/** Kênh của bài: mã kênh lưu sẵn không còn (kênh kết nối lại trên Buffer) → hỏi lại Buffer 1 lần. */
+async function layKenh(db: SupabaseClient, ds: B.CacKenh, kenh: string): Promise<{ id: string } | undefined> {
+  const kb = ds[kenh as B.Kenh];
+  if (kb) return kb;
+  const moi = await kenhBuffer(db, true);
+  Object.assign(ds, moi);
+  return moi[kenh as B.Kenh];
+}
 
 /** Kho ảnh bài đăng (riêng tư, migration 0035). */
 export const KHO_ANH = 'dang-bai-anh';
@@ -55,7 +91,7 @@ export async function chuanBi(db: SupabaseClient, id: string): Promise<void> {
   await db.from('dang_bai').update({ viec: 'dang-chay', viec_luc: bayGio(), loi: null }).eq('id', id);
   const canLam = (bai.dang_bai_kenh as any[]).filter((k) => k.trang_thai === 'cho-chuan-bi');
   try {
-    const kenhBuffer = await B.cacKenh();
+    const kenhBuf = await kenhBuffer(db);
     const laAnh = bai.loai === 'anh';
     let { buffer_asset_id: asset, dai_giay: dai } = bai;
     let anhIds: string[] | undefined;
@@ -72,7 +108,7 @@ export async function chuanBi(db: SupabaseClient, id: string): Promise<void> {
     }
     const gio = new Date(Math.max(new Date(bai.gio_dang).getTime(), Date.now() + SOM_NHAT_MS));
     for (const k of canLam) {
-      const kb = kenhBuffer[k.kenh as B.Kenh];
+      const kb = await layKenh(db, kenhBuf, k.kenh);
       try {
         if (!kb) throw new Error(`Buffer chưa kết nối kênh ${k.kenh}.`);
         if (laAnh && !B.KENH_ANH.includes(k.kenh)) throw new Error(`Bài ảnh chỉ đăng Facebook / Instagram, không đăng ${k.kenh}.`);
@@ -123,7 +159,7 @@ export async function doiGio(db: SupabaseClient, id: string, gioMoi: Date): Prom
   if (error || !bai) throw new Error(error?.message ?? 'Không thấy bài đăng');
   const loi: string[] = [];
   const xa = gioMoi.getTime() > Date.now() + CUA_SO_MS;
-  let kenhBuffer: Awaited<ReturnType<typeof B.cacKenh>> | null = null;
+  let kenhBuf: B.CacKenh | null = null;
   for (const k of bai.dang_bai_kenh as any[]) {
     if (['da-dang', 'dang-tay', 'huy'].includes(k.trang_thai)) continue;
     try {
@@ -131,8 +167,8 @@ export async function doiGio(db: SupabaseClient, id: string, gioMoi: Date): Prom
         if (!xa) {
           await B.doiGioBai(k.buffer_post_id, gioMoi);
         } else {
-          kenhBuffer ??= await B.cacKenh();
-          const kb = kenhBuffer[k.kenh as B.Kenh];
+          kenhBuf ??= await kenhBuffer(db);
+          const kb = await layKenh(db, kenhBuf, k.kenh);
           if (!kb) throw new Error(`Buffer chưa kết nối kênh ${k.kenh}.`);
           const p = await B.taoBai({ kenhId: kb.id, kenh: k.kenh, text: bai.caption, ...taiSanBai(bai), gio: gioMoi,
             daiGiay: bai.dai_giay, nhap: true, tieuDe: B.tieuDeVideo(bai.caption, bai.ten, bai.tieu_de) });
@@ -151,47 +187,64 @@ export async function doiGio(db: SupabaseClient, id: string, gioMoi: Date): Prom
   return loi;
 }
 
-/** Đọc lại bài đã lên lịch trên Buffer: đăng xong → lưu link; lỗi → "Cần đăng tay" kèm lý do. */
-export async function capNhat(db: SupabaseClient, ghi: (s: string) => void = () => {}): Promise<void> {
-  const { data: ks } = await db.from('dang_bai_kenh').select('id, kenh, buffer_post_id, trang_thai').in('trang_thai', ['len-lich', 'nhap-buffer']);
-  for (const k of ks ?? []) {
-    if (!k.buffer_post_id) continue;
-    const p = await B.docBai(k.buffer_post_id);
+/** Bài đã qua giờ hẹn trên Buffer → đã đăng (lưu link) / lỗi ("Cần đăng tay" kèm lý do). Không có bài nào tới giờ thì
+ *  không gọi Buffer; có thì 1 lượt lấy cả danh sách (ds = danh sách vừa lấy cho bản lưu thì khỏi gọi). Bài không thấy trong
+ *  danh sách (bị xóa / đổi giờ tay trên Buffer) mới hỏi riêng. */
+export async function capNhat(db: SupabaseClient, ghi: (s: string) => void = () => {}, ds?: B.BaiKenh[]): Promise<void> {
+  const { data: ks } = await db.from('dang_bai_kenh').select('id, kenh, buffer_post_id, gio_dang')
+    .eq('trang_thai', 'len-lich').not('buffer_post_id', 'is', null).lte('gio_dang', bayGio());
+  if (!ks?.length) { ghi('  không có bài nào tới giờ'); return; }
+  await kenhBuffer(db);
+  if (!ds) {
+    const som = Math.min(...ks.map((k) => new Date(k.gio_dang).getTime()));
+    ds = await B.baiTrongKhoang(new Date(som - 3600_000), new Date(Date.now() + 3600_000));
+  }
+  const theoId = new Map(ds.map((b) => [b.id, b]));
+  for (const k of ks) {
+    let p: { trangThai: string; luc: string | null; link: string | null; loi?: string | null } | undefined = theoId.get(k.buffer_post_id);
     if (!p) {
-      await db.from('dang_bai_kenh').update({ trang_thai: 'loi', loi: 'Bài đã bị xóa trên Buffer.', updated_at: bayGio() }).eq('id', k.id);
-      ghi(`  ${k.kenh} ${k.id}: bị xóa trên Buffer`);
-    } else if (p.status === 'sent') {
-      await db.from('dang_bai_kenh').update({ trang_thai: 'da-dang', da_dang_luc: p.sentAt ?? bayGio(), link: p.externalLink, loi: null, updated_at: bayGio() }).eq('id', k.id);
+      const r = await B.docBai(k.buffer_post_id);
+      if (!r) {
+        await db.from('dang_bai_kenh').update({ trang_thai: 'loi', loi: 'Bài đã bị xóa trên Buffer.', updated_at: bayGio() }).eq('id', k.id);
+        ghi(`  ${k.kenh} ${k.id}: bị xóa trên Buffer`);
+        continue;
+      }
+      p = { trangThai: r.status, luc: r.sentAt, link: r.externalLink, loi: r.error?.message };
+    }
+    if (p.trangThai === 'sent') {
+      await db.from('dang_bai_kenh').update({ trang_thai: 'da-dang', da_dang_luc: p.luc ?? bayGio(), link: p.link, loi: null, updated_at: bayGio() }).eq('id', k.id);
       ghi(`  ${k.kenh} ${k.id}: đã đăng`);
-    } else if (p.status === 'error') {
-      await db.from('dang_bai_kenh').update({ trang_thai: 'loi', loi: p.error?.message ?? 'Buffer báo lỗi khi đăng.', updated_at: bayGio() }).eq('id', k.id);
-      ghi(`  ${k.kenh} ${k.id}: LỖI ${p.error?.message ?? ''}`);
+    } else if (p.trangThai === 'error') {
+      await db.from('dang_bai_kenh').update({ trang_thai: 'loi', loi: p.loi || 'Buffer báo lỗi khi đăng.', updated_at: bayGio() }).eq('id', k.id);
+      ghi(`  ${k.kenh} ${k.id}: LỖI ${p.loi ?? ''}`);
     }
   }
 }
 
-/** Còn chỗ trên Buffer → lên lịch bài nháp gần giờ nhất: tạo bài lên lịch bằng video đã tải sẵn rồi xóa bài nháp. */
-export async function dayHangCho(db: SupabaseClient, ghi: (s: string) => void = () => {}): Promise<number> {
+/** Lên lịch bài đã duyệt khi Buffer còn chỗ (gần giờ trước). denGio: chỉ bài hẹn trước mốc này (ban đêm: trước 8h sáng).
+ *  Không có bài chờ thì không gọi Buffer. */
+export async function dayHangCho(db: SupabaseClient, ghi: (s: string) => void = () => {}, denGio?: Date): Promise<number> {
+  const han = Math.min(Date.now() + CUA_SO_MS, denGio?.getTime() ?? Infinity);
   const { data: ks } = await db
     .from('dang_bai_kenh')
     .select('id, kenh, buffer_post_id, gio_dang, dang_bai!inner(id, ten, tieu_de, caption, buffer_asset_id, dai_giay, trang_thai, loai, anh)')
     .eq('trang_thai', 'nhap-buffer')
     .eq('dang_bai.trang_thai', 'da-duyet')
-    .lte('gio_dang', new Date(Date.now() + CUA_SO_MS).toISOString())
+    .lte('gio_dang', new Date(han).toISOString())
     .order('gio_dang', { ascending: true });
   if (!ks?.length) return 0;
+  const kenhBuf = await kenhBuffer(db);
   const cho = await B.choTrong();
   ghi(`Buffer: ${cho.dangDung}/${cho.toiDa} chỗ đang dùng, ${ks.length} bài chờ lên lịch`);
   let con = cho.con;
   let da = 0;
-  const kenhBuffer = await B.cacKenh();
   for (const k of ks as any[]) {
     if (con <= 0) { ghi('  hết chỗ — chờ lần sau'); break; }
     const bai = k.dang_bai;
-    const kb = kenhBuffer[k.kenh as B.Kenh];
     const hen = new Date(k.gio_dang).getTime();
     const gio = new Date(Math.max(hen, Date.now() + 5 * 60_000));
     try {
+      const kb = await layKenh(db, kenhBuf, k.kenh);
       if (!kb) throw new Error(`Buffer chưa kết nối kênh ${k.kenh}.`);
       const p = await B.taoBai({ kenhId: kb.id, kenh: k.kenh, text: bai.caption, ...taiSanBai(bai), gio, daiGiay: bai.dai_giay, nhap: false,
         tieuDe: B.tieuDeVideo(bai.caption, bai.ten, bai.tieu_de) });
@@ -213,24 +266,50 @@ export async function dayHangCho(db: SupabaseClient, ghi: (s: string) => void = 
   return da;
 }
 
-const MOC = [1, 7, 30];
-
-/** Số liệu bài đã đăng (31 ngày gần nhất) + chụp mốc 1 / 7 / 30 ngày sau khi đăng. */
+/** Số liệu bài tròn 7 ngày (đăng cách đây 7–10 ngày, chưa có mốc 7 ngày) — 1 lượt gọi cả danh sách; không có bài thì
+ *  không gọi. Chủ shop chốt 18/12/2026: 7 ngày là biết viral hay flop, số liệu kỹ xem trên nền tảng. */
 export async function laySoLieu(db: SupabaseClient, ghi: (s: string) => void = () => {}): Promise<number> {
-  const tu = new Date(Date.now() - 31 * 86400_000).toISOString();
+  const bay = Date.now() - 7 * 86400_000;
   const { data: ks } = await db.from('dang_bai_kenh').select('id, kenh, buffer_post_id, da_dang_luc, so_lieu_moc')
-    .eq('trang_thai', 'da-dang').not('buffer_post_id', 'is', null).gte('da_dang_luc', tu);
+    .eq('trang_thai', 'da-dang').not('buffer_post_id', 'is', null)
+    .gte('da_dang_luc', new Date(bay - 3 * 86400_000).toISOString()).lte('da_dang_luc', new Date(bay).toISOString());
+  const can = (ks ?? []).filter((k) => !k.so_lieu_moc?.['7d']);
+  if (!can.length) { ghi('Số liệu: không có bài tròn 7 ngày'); return 0; }
+  await kenhBuffer(db);
+  const t = can.map((k) => new Date(k.da_dang_luc).getTime());
+  // giờ hẹn (dueAt) có thể sớm hơn giờ đăng thật (bài trễ) → nới 2 ngày
+  const ds = await B.baiTrongKhoang(new Date(Math.min(...t) - 2 * 86400_000), new Date(Math.max(...t) + 3600_000), { soLieu: true, trangThai: ['sent'] });
+  const theoId = new Map(ds.map((b) => [b.id, b]));
   let n = 0;
-  for (const k of ks ?? []) {
-    const p = await B.docBai(k.buffer_post_id, true).catch(() => null);
-    if (!p?.metrics?.length) continue;
-    const sl = Object.fromEntries(p.metrics.map((m) => [m.type, m.value]));
-    const tuoi = (Date.now() - new Date(k.da_dang_luc).getTime()) / 86400_000;
-    const moc = { ...(k.so_lieu_moc ?? {}) };
-    for (const d of MOC) if (tuoi >= d - 0.5 && !moc[`${d}d`]) moc[`${d}d`] = sl;
-    await db.from('dang_bai_kenh').update({ so_lieu: sl, so_lieu_moc: moc, so_lieu_luc: p.metricsUpdatedAt ?? bayGio(), link: p.externalLink ?? undefined }).eq('id', k.id);
+  for (const k of can) {
+    const p = theoId.get(k.buffer_post_id);
+    if (!p?.soLieu) continue;
+    await db.from('dang_bai_kenh').update({
+      so_lieu: p.soLieu, so_lieu_moc: { ...(k.so_lieu_moc ?? {}), '7d': p.soLieu }, so_lieu_luc: p.soLieuLuc ?? bayGio(), link: p.link ?? undefined,
+    }).eq('id', k.id);
     n++;
   }
-  ghi(`Số liệu: cập nhật ${n} bài`);
+  ghi(`Số liệu: mốc 7 ngày ${n}/${can.length} bài`);
   return n;
+}
+
+/** Ngày giờ VN → đầu ngày VN cách hôm nay `n` ngày (giờ UTC). */
+const dauNgayVN = (n: number) => {
+  const vn = new Date(Date.now() + 7 * 3600_000);
+  return new Date(Date.UTC(vn.getUTCFullYear(), vn.getUTCMonth(), vn.getUTCDate() + n) - 7 * 3600_000);
+};
+
+/** Bản lưu bài trên Buffer (4 tuần qua → 8 ngày tới, cả bài đăng tay) cho trang Đăng bài. Làm mới khi cũ hơn `tuoiPhut`.
+ *  Trả danh sách nếu vừa lấy mới (dùng luôn cho capNhat), null nếu bản lưu còn mới. */
+export async function lamMoiBanLuu(db: SupabaseClient, ghi: (s: string) => void = () => {}, tuoiPhut = 235): Promise<B.BaiKenh[] | null> {
+  const cu = await docCaiDat(db, KHOA_BAN_LUU);
+  if (cu?.luc && Date.now() - new Date(cu.luc).getTime() < tuoiPhut * 60_000) return null;
+  await kenhBuffer(db);
+  const tu = dauNgayVN(-27);
+  const den = dauNgayVN(8);
+  const ds = await B.baiTrongKhoang(tu, den);
+  const gon = ds.map(({ soLieu: _a, soLieuLuc: _b, ...b }) => ({ ...b, chu: b.chu.slice(0, 300) }));
+  await db.from('settings').upsert({ key: KHOA_BAN_LUU, value: { luc: bayGio(), tu: tu.toISOString(), den: den.toISOString(), ds: gon } });
+  ghi(`  bản lưu: ${ds.length} bài trên Buffer`);
+  return ds;
 }
